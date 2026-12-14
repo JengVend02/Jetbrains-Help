@@ -389,10 +389,14 @@ const App = {
             this.licenseConfig.userCount,
             this.selectedItem.name
         )
-        this.generatedLicense = result.activationCode
-        
+        if (!result.success) {
+          Utils.showNotification(result.msg, 'error')
+          this.showConfigModal = true
+        } else {
+          this.generatedLicense = result.value.activationCode
+          this.showResultModal = true
+        }
         this.showLicenseModal = false
-        this.showResultModal = true
       } catch (error) {
         Utils.showNotification('生成激活码失败，请重试', 'error')
       } finally {

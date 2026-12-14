@@ -5,6 +5,8 @@ import com.zyp.help.context.LicenseContextHolder;
 
 
 import com.zyp.help.context.license.model.GenerateLicenseBody;
+import com.zyp.help.response.Resp;
+import com.zyp.help.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -51,7 +53,7 @@ public class LicenseCodeController {
      * @return JetBrains产品激活码字符串
      */
     @GetMapping("/generate")
-    public GenerateLicenseBody generateLicenseByGet(
+    public Resp<GenerateLicenseBody> generateLicenseByGet(
             @RequestParam(required = false) String productCode,
             @RequestParam String configKey,
             @RequestParam String licenseeName,
@@ -60,6 +62,17 @@ public class LicenseCodeController {
             @RequestParam String licenseType,
             @RequestParam Integer userCount,
             @RequestParam String activationProduct) {
+
+
+        if (!StringUtils.isValid(configKey)) {
+            return Resp.failed(-1,"【licenseeName】或【assigneeName】仅允许：中文、字母、数字、下划线(_)、短横线(-)、@、点号(.)（非空)");
+        }
+        if (!StringUtils.isValid(licenseeName)) {
+            return Resp.failed(-1,"【licenseeName】仅允许：中文、字母、数字、下划线(_)、短横线(-)、@、点号(.)（非空)");
+        }
+        if (!StringUtils.isValid(assigneeName)) {
+            return Resp.failed(-1,"【assigneeName】仅允许：中文、字母、数字、下划线(_)、短横线(-)、@、点号(.)（非空)");
+        }
 
         GenerateLicenseBody body = new GenerateLicenseBody();
         body.setPowerConf(AgentContextHolder.getPowerConfContent());
@@ -73,6 +86,6 @@ public class LicenseCodeController {
         body.setUserCount(userCount);
         body.setActivationProduct(activationProduct);
 
-        return LicenseContextHolder.generateLicense(body);
+        return Resp.success(LicenseContextHolder.generateLicense(body));
     }
 }
