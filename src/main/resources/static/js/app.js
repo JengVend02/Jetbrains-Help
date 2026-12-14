@@ -391,6 +391,7 @@ const App = {
         )
         if (!result.success) {
           Utils.showNotification(result.msg, 'error')
+          // 打开配置项修改弹窗
           this.showConfigModal = true
         } else {
           this.generatedLicense = result.value.activationCode
