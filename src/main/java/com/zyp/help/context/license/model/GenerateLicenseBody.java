@@ -2,9 +2,12 @@ package com.zyp.help.context.license.model;
 
 import lombok.Data;
 
-@Data
-public class GenerateLicenseBody {
+import java.io.Serializable;
 
+@Data
+public class GenerateLicenseBody implements Serializable {
+    /** 主键ID */
+    private String codeId;
     /** 原始标识,用来标识用户 */
     private String configKey;
     /** 激活码生成时间 */
@@ -35,5 +38,5 @@ public class GenerateLicenseBody {
     private String activationCode;
 
     /** power */
-    private String powerConf;
+    private String powerConfMd5;
 }

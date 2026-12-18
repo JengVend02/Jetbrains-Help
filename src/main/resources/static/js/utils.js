@@ -286,20 +286,28 @@ const ApiService = {
   },
 
   // 获取授权历史(指定用户)
-  getLicenseHistoryConfigKey() {
+  getLicenseHistoryConfigKey(pageNumber,pageSize) {
     const configKey = StorageService.getConfigKey();
     const params = new URLSearchParams({
-      configKey
+      configKey,
+      pageNumber,
+      pageSize
     })
     return this.get(`/api/license/history/configKey?${params}`)
   },
 
   // 删除授权历史
-  async delLicenseHistory(delKey) {
-    const configKey = StorageService.getConfigKey()
+  async delLicenseHistory(codeId) {
     const params = new URLSearchParams({
-      configKey,
-      delKey
+      codeId
+    })
+    await this.getText(`/api/license/history/del?${params}`)
+  },
+  // 删除授权历史
+  async delLicenseHistoryAll() {
+    const configKey = StorageService.getConfigKey();
+    const params = new URLSearchParams({
+      configKey
     })
     await this.getText(`/api/license/history/del?${params}`)
   },

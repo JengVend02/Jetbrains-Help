@@ -43,14 +43,19 @@
 
         <div class="flex items-center space-x-6">
           <nav class="hidden md:flex space-x-8">
-            <a
-                    v-for="item in navItems"
-                    :key="item.id"
-                    @click="navigateTo(item.id)"
-                    :class="['cursor-pointer transition-all duration-300 font-medium relative',  currentPage === item.id ? 'text-purple-600' : 'text-gray-600 hover:text-purple-600']">
-              <i :class="item.icon + ' mr-2'"></i>{{ item.name }}
-              <span v-if="currentPage === item.id" class="absolute bottom-0 left-0 w-full h-0.5 bg-purple-600 rounded-full transition-all duration-300"></span>
-            </a>
+            <template v-for="item in navItems" :key="item.id">
+              <a
+                      v-if="item.show"
+                      @click="navigateTo(item.id)"
+                      :class="['cursor-pointer transition-all duration-300 font-medium relative', currentPage === item.id ? 'text-purple-600' : 'text-gray-600 hover:text-purple-600']"
+              >
+                <i :class="item.icon + ' mr-2'"></i>{{ item.name }}
+                <span
+                        v-if="currentPage === item.id"
+                        class="absolute bottom-0 left-0 w-full h-0.5 bg-purple-600 rounded-full transition-all duration-300"
+                ></span>
+              </a>
+            </template>
           </nav>
 
           <div class="flex items-center space-x-3">
@@ -72,14 +77,16 @@
   <!-- 移动端导航 -->
   <div class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-40">
     <div class="flex">
-      <button
-              v-for="item in navItems"
-              :key="item.id"
-              @click="navigateTo(item.id)"
-              :class="['flex-1 py-3 px-2 text-center transition-colors', currentPage === item.id ? 'text-purple-600 bg-purple-50' : 'text-gray-600']">
-        <i :class="item.icon + ' block text-lg mb-1'"></i>
-        <span class="text-xs">{{ item.name }}</span>
-      </button>
+      <template v-for="item in navItems" :key="item.id">
+        <button
+                v-if="item.show"
+                @click="navigateTo(item.id)"
+                :class="['flex-1 py-3 px-2 text-center transition-colors', currentPage === item.id ? 'text-purple-600 bg-purple-50' : 'text-gray-600']"
+        >
+          <i :class="item.icon + ' block text-lg mb-1'"></i>
+          <span class="text-xs">{{ item.name }}</span>
+        </button>
+      </template>
     </div>
   </div>
 
@@ -768,7 +775,7 @@
 
             <!-- 激活码历史 Tab -->
             <div v-show="currentRecordTab === 'code'" class="p-6 md:p-8">
-              <div v-if="licenseHistoryConfigKey.length === 0" class="text-center py-12">
+              <div v-if="licenseHistoryConfigKey.total === 0" class="text-center py-12">
                 <i class="fas fa-inbox text-gray-300 text-5xl mb-4"></i>
                 <h3 class="text-lg font-medium text-gray-700 mb-2">暂无激活码记录</h3>
                 <p class="text-gray-500 mb-6">生成激活码后，记录将显示在这里</p>
@@ -784,12 +791,12 @@
                     <button @click="prevPage" :disabled="currentPageNum === 1" class="px-3 py-1 rounded-lg border border-gray-300 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
                       <i class="fas fa-chevron-left"></i>上一页
                     </button>
-                    <button v-for="page in licenseTotalPages" :key="page" @click="goToPage(page)"
+                    <button v-for="page in licenseHistoryConfigKey.pages" :key="page" @click="goToPage(page)"
                             :class="['w-7 h-7 flex items-center justify-center rounded-lg text-xs font-medium transition-colors',
                                    currentPageNum === page ? 'bg-purple-600 text-white shadow-sm' : 'border border-gray-200 text-gray-500 hover:bg-gray-100']">
                       {{ page }}
                     </button>
-                    <button @click="nextPage" :disabled="currentPageNum === licenseTotalPages" class="px-3 py-1 rounded-lg border border-gray-300 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
+                    <button @click="nextPage" :disabled="currentPageNum === licenseHistoryConfigKey.pages" class="px-3 py-1 rounded-lg border border-gray-300 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
                       下一页<i class="fas fa-chevron-right"></i>
                     </button>
                   </div>
@@ -797,9 +804,9 @@
                     <button @click="clearAllLicenseRecords" class="px-3 py-1.5 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-colors text-xs font-medium">
                       <i class="fas fa-trash-alt mr-1"></i>清空记录
                     </button>
-                    <span class="text-xs font-medium"><i class="fas fa-database mr-1 text-purple-400"></i>共 <span>{{ licenseHistoryConfigKey.length }}</span> 条</span>
+                    <span class="text-xs font-medium"><i class="fas fa-database mr-1 text-purple-400"></i>共 <span>{{ licenseHistoryConfigKey.total }}</span> 条</span>
                     <span class="text-gray-300">/</span>
-                    <span class="text-xs font-medium"><i class="fas fa-file-alt mr-1 text-purple-400"></i><span>{{ currentPageNum }}</span> / {{ licenseTotalPages }} 页</span>
+                    <span class="text-xs font-medium"><i class="fas fa-file-alt mr-1 text-purple-400"></i><span>{{ currentPageNum }}</span> / {{ licenseHistoryConfigKey.pages }} 页</span>
                     <span class="text-gray-300">/</span>
                     <span class="text-xs font-medium">每页 <span>{{ pageSize }}</span> 条</span>
                   </div>
@@ -820,7 +827,7 @@
                     </tr>
                     </thead>
                     <tbody class="bg-white divide-y divide-gray-200">
-                    <tr v-for="(record, index) in paginatedLicenseHistory" :key="index" class="hover:bg-gray-50 transition-colors">
+                    <tr v-for="(record, index) in licenseHistoryConfigKey.list" :key="index" class="hover:bg-gray-50 transition-colors">
                       <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">#{{ (currentPageNum - 1) * pageSize + index + 1 }}</td>
                       <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-600">{{ record.generationTime }}</td>
                       <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{{ record.licenseName }}</td>
@@ -837,7 +844,7 @@
                           <button @click="copyToClipboard(record.activationCode)" class="text-purple-600 hover:text-purple-700 transition-colors" title="复制激活码">
                             <i class="fas fa-copy"></i>
                           </button>
-                          <button @click="deleteLicenseRecord(record.generationTime)" class="text-red-600 hover:text-red-700 transition-colors" title="删除记录">
+                          <button @click="deleteLicenseRecord(record.codeId)" class="text-red-600 hover:text-red-700 transition-colors" title="删除记录">
                             <i class="fas fa-trash-alt"></i>
                           </button>
                         </div>

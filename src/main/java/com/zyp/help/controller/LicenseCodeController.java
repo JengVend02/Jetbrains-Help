@@ -6,12 +6,14 @@ import com.zyp.help.context.LicenseContextHolder;
 
 import com.zyp.help.context.license.model.GenerateLicenseBody;
 import com.zyp.help.response.Resp;
+import com.zyp.help.service.LicenseCodeService;
 import com.zyp.help.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import javax.annotation.Resource;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
@@ -40,6 +42,9 @@ import java.time.format.DateTimeFormatter;
 @RestController
 @RequestMapping("/license-code")
 public class LicenseCodeController {
+
+    @Resource
+    LicenseCodeService licenseCodeService;
 
     /**
      * 生成JetBrains产品激活码接口（GET方式）
@@ -75,7 +80,7 @@ public class LicenseCodeController {
         }
 
         GenerateLicenseBody body = new GenerateLicenseBody();
-        body.setPowerConf(AgentContextHolder.getPowerConfContent());
+        body.setPowerConfMd5(AgentContextHolder.getPowerConfContentMd5());
         body.setConfigKey(configKey);
         body.setGenerationTime(LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
         body.setProductCode(productCode);
@@ -85,7 +90,9 @@ public class LicenseCodeController {
         body.setLicenseType(licenseType);
         body.setUserCount(userCount);
         body.setActivationProduct(activationProduct);
+        LicenseContextHolder.generateLicense(body);
 
-        return Resp.success(LicenseContextHolder.generateLicense(body));
+        licenseCodeService.insert(body);
+        return Resp.success(body);
     }
 }

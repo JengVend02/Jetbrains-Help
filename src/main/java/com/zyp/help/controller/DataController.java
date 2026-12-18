@@ -1,20 +1,23 @@
 package com.zyp.help.controller;
 
 import com.zyp.help.context.CommonContextHolder;
-import com.zyp.help.context.license.LicenseConfig;
 import com.zyp.help.context.license.model.GenerateLicenseBody;
 import com.zyp.help.context.plugin.PluginConfig;
 import com.zyp.help.context.plugin.model.PluginCache;
 import com.zyp.help.context.common.UpdateTimeCache;
 import com.zyp.help.context.product.ProductConfig;
 import com.zyp.help.context.product.model.ProductCache;
+import com.zyp.help.request.licenseCode.CodeHistoryReq;
+import com.zyp.help.request.licenseCode.DelCodeHistoryReq;
+import com.zyp.help.response.PageWrapper;
+import com.zyp.help.response.Resp;
+import com.zyp.help.service.LicenseCodeService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.LinkedHashMap;
+import javax.annotation.Resource;
 import java.util.List;
 
 /**
@@ -39,6 +42,9 @@ import java.util.List;
 @RestController
 @RequestMapping("/api")
 public class DataController {
+
+    @Resource
+    LicenseCodeService licenseCodeService;
 
     /**
      * 获取JetBrains产品列表
@@ -78,18 +84,18 @@ public class DataController {
     }
 
     @GetMapping("/license/history")
-    public LinkedHashMap<String, List<GenerateLicenseBody>> getLicenseHistory() {
-        return LicenseConfig.getLicenseCache();
+    public Resp<PageWrapper<GenerateLicenseBody>> getLicenseHistory() {
+        CodeHistoryReq req = new CodeHistoryReq();
+        return licenseCodeService.query(req);
     }
 
     @GetMapping("/license/history/configKey")
-    public List<GenerateLicenseBody> getLicenseHistoryConfigKey(@RequestParam String configKey) {
-        return LicenseConfig.getLicenseCache(configKey);
+    public Resp<PageWrapper<GenerateLicenseBody>> getLicenseHistoryConfigKey(CodeHistoryReq req) {
+        return licenseCodeService.query(req);
     }
 
     @GetMapping("/license/history/del")
-    public String delLicenseHistory(@RequestParam String configKey,@RequestParam String delKey) {
-        LicenseConfig.delLicenseCache(configKey,delKey);
-        return "success";
+    public Resp<String> delLicenseHistory(DelCodeHistoryReq req) {
+        return licenseCodeService.delete(req);
     }
 }

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.zyp.help.mapper.LicenseCodeMapper">
+    <select id="query" resultType="com.zyp.help.context.license.model.GenerateLicenseBody">
+        select * from jetbrains.code_history
+        where not delete_state
+        <if test="req.powerConfMd5 != null and req.powerConfMd5 != ''">
+            and power_conf_md5 = #{req.powerConfMd5,jdbcType=VARCHAR}
+        </if>
+        <if test="req.codeId != null and req.codeId != ''">
+            and code_id = #{req.codeId,jdbcType=VARCHAR}
+        </if>
+        <if test="req.configKey != null and req.configKey != ''">
+            and config_key = #{req.configKey,jdbcType=VARCHAR}
+        </if>
+        <if test="req.licenseName != null and req.licenseName != ''">
+            and license_name = #{req.licenseName,jdbcType=VARCHAR}
+        </if>
+        <if test="req.assigneeName != null and req.assigneeName != ''">
+            and assignee_name = #{req.assigneeName,jdbcType=VARCHAR}
+        </if>
+        <if test="req.licenseType != null and req.licenseType != ''">
+            and license_type = #{req.licenseType,jdbcType=VARCHAR}
+        </if>
+        <if test="req.productCode != null and req.productCode != ''">
+            and product_code = #{req.productCode,jdbcType=VARCHAR}
+        </if>
+    </select>
+
+    <select id="insert" resultType="com.zyp.help.context.license.model.GenerateLicenseBody">
+        insert into jetbrains.code_history(
+        power_conf_md5,config_key,generation_time,
+        license_name, assignee_name,
+        expiry_date, license_type, user_count,
+        product_code, activation_product,
+        activation_code
+        ) values (
+                #{req.powerConfMd5,jdbcType=VARCHAR},
+                #{req.configKey,jdbcType=VARCHAR},
+                #{req.generationTime,jdbcType=VARCHAR},
+                #{req.licenseName,jdbcType=VARCHAR},
+                #{req.assigneeName,jdbcType=VARCHAR},
+                #{req.expiryDate,jdbcType=VARCHAR},
+                #{req.licenseType,jdbcType=VARCHAR},
+                #{req.userCount,jdbcType=INTEGER},
+                #{req.productCode,jdbcType=VARCHAR},
+                #{req.activationProduct,jdbcType=VARCHAR},
+                #{req.activationCode,jdbcType=VARCHAR}
+        ) returning *
+    </select>
+
+    <update id="delete">
+        update jetbrains.code_history set
+        delete_state = true,
+        delete_time = current_timestamp
+        where not delete_state
+        <if test="req.codeId != null and req.codeId != ''">
+            and code_id = #{req.codeId,jdbcType=VARCHAR}
+        </if>
+        <if test="req.configKey != null and req.configKey != ''">
+            and config_key = #{req.configKey,jdbcType=VARCHAR}
+        </if>
+        <if test="req.powerConfMd5 != null and req.powerConfMd5 != ''">
+            and power_conf_md5 = #{req.powerConfMd5,jdbcType=VARCHAR}
+        </if>
+    </update>
+</mapper>

@@ -8,6 +8,7 @@ import cn.hutool.core.util.HexUtil;
 import cn.hutool.core.util.ZipUtil;
 import cn.hutool.crypto.KeyUtil;
 import cn.hutool.crypto.PemUtil;
+import cn.hutool.crypto.SecureUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import com.zyp.help.context.certificate.CertificateConfig;
 import com.zyp.help.util.FileTools;
@@ -132,6 +133,10 @@ public class AgentContextHolder {
             }
         }
         return POWER_CONF_STR;
+    }
+
+    public static String getPowerConfContentMd5() {
+        return SecureUtil.md5(getPowerConfContent());
     }
 
     private static void unzipJaNetfilter() {

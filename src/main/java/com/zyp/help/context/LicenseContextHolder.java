@@ -16,13 +16,11 @@ import java.util.Collection;
 import java.util.stream.Collectors;
 
 import com.zyp.help.context.certificate.CertificateConfig;
-import com.zyp.help.context.license.LicenseConfig;
 import com.zyp.help.context.license.model.GenerateLicenseBody;
 import com.zyp.help.context.plugin.PluginConfig;
 import com.zyp.help.context.plugin.model.PluginCache;
 import com.zyp.help.context.product.ProductConfig;
 import com.zyp.help.context.product.model.ProductCache;
-import com.zyp.help.context.product.service.LicenseCacheService;
 import lombok.AccessLevel;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -71,18 +69,6 @@ import static cn.hutool.crypto.asymmetric.SignAlgorithm.SHA1withRSA;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)  // 防止实例化
 public class LicenseContextHolder {
 
-    public static void init() {
-        log.info("开始初始化授权上下文...");
-        try {
-            // 从缓存加载授权历史数据
-            LicenseConfig.licenseCache = LicenseCacheService.loadFromLicenseCache();
-            log.info("授权上下文初始化成功！加载授权记录数量: {}", LicenseConfig.licenseCache.get(LicenseConfig.POWER_CONF_MD5).size());
-        } catch (Exception e) {
-            log.error("产品上下文初始化失败", e);
-            throw e;
-        }
-    }
-
     /**
      * 生成JetBrains产品激活码
      *
@@ -105,7 +91,7 @@ public class LicenseContextHolder {
      * @return 符合JetBrains规范的激活码字符串
      * @throws IllegalArgumentException 当密码学操作或证书处理失败时抛出
      */
-    public static GenerateLicenseBody generateLicense(GenerateLicenseBody body) {
+    public static void generateLicense(GenerateLicenseBody body) {
         // 定义产品代码集合，用于存储所有需要包含在许可证中的产品代码
         Set<String> productCodeSet;
 
@@ -140,10 +126,6 @@ public class LicenseContextHolder {
 
         // 最终的激活码
         body.setActivationCode(generateLicense(body,productCodeSet));
-
-        //保存授权历史
-        saveNewLicenseHistories(body);
-        return body;
     }
 
     private static String generateLicense(GenerateLicenseBody body, Set<String> productCodeSet) {
@@ -203,25 +185,6 @@ public class LicenseContextHolder {
         log.info("许可证生成成功 - 激活码长度: {} 字符", activationCode.length());
 
         return activationCode;
-    }
-
-    /**
-     * 保存新授权信息到缓存
-     * @param body 授权信息
-     */
-    public static void saveNewLicenseHistories(GenerateLicenseBody body) {
-        if (body == null) {
-            log.info("没有新的授权需要保存");
-            return;
-        }
-
-        // 合并到内存缓存
-        LicenseConfig.addLicenseCache(body);
-
-        // 保存到文件
-        LicenseCacheService.saveToCache(LicenseConfig.licenseCache);
-
-        log.info("授权缓存已更新，当前总数: {}", LicenseConfig.licenseCache.size());
     }
 
     // ==================== 内部数据类 ====================

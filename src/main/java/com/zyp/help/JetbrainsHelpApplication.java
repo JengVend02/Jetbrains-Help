@@ -10,6 +10,7 @@ import java.net.InetAddress;
 import com.zyp.help.context.product.ProductConfig;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -47,6 +48,7 @@ import javax.annotation.PreDestroy;
 @EnableScheduling  // 启用Spring任务调度功能
 @Import(SpringUtil.class)  // 导入Hutool的Spring工具类
 @SpringBootApplication
+@MapperScan(basePackages = {"com.zyp.help.mapper"})
 public class JetbrainsHelpApplication {
 
     /**
@@ -86,7 +88,6 @@ public class JetbrainsHelpApplication {
         CertificateContextHolder.init();  // 初始化证书和密钥上下文
         AgentContextHolder.init();        // 初始化ja-netfilter代理上下文
         CommonContextHolder.init();       // 初始化通用信息
-        LicenseContextHolder.init();      // 初始化授权上下文
 
         // 获取本地IP地址和端口号，构建访问URL
         InetAddress localHost = InetAddress.getLocalHost();

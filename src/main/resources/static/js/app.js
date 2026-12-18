@@ -25,7 +25,7 @@ const App = {
       licenseTypes: Object.values(Utils.LicenseType),
       selectedItem: null,
       licenseHistory: [],
-      licenseHistoryConfigKey: [],
+      licenseHistoryConfigKey: {},
       generatedLicense: '',
       currentPageNum: 1,
       pageSize: 10,
@@ -42,12 +42,12 @@ const App = {
       version: "",
       searchQuery: '',
       navItems: [
-        { id: 'home', name: '首页', icon: 'fas fa-home' },
-        { id: 'usage', name: '说明', icon: 'fas fa-book' },
-        { id: 'products', name: '产品', icon: 'fas fa-cube' },
-        { id: 'plugins', name: '插件', icon: 'fas fa-puzzle-piece' },
-        { id: 'records', name: '记录', icon: 'fas fa-history' },
-        // { id: 'sponsor', name: '赞助', icon: 'fas fa-heart' }
+        { id: 'home', name: '首页', icon: 'fas fa-home', show: true },
+        { id: 'usage', name: '说明', icon: 'fas fa-book', show: true },
+        { id: 'products', name: '产品', icon: 'fas fa-cube', show: true },
+        { id: 'plugins', name: '插件', icon: 'fas fa-puzzle-piece', show: true },
+        { id: 'records', name: '记录', icon: 'fas fa-history', show: true },
+        { id: 'sponsor', name: '赞助', icon: 'fas fa-heart', show: false }
       ],
       showBackToTop: false
     }
@@ -61,30 +61,6 @@ const App = {
     jrebelServerUrl() {
       const uuid = Utils.generateUUID()
       return `${window.location.origin}/${uuid}`
-    },
-
-    // 排序后的历史记录（按生成时间倒序）
-    sortedLicenseHistory() {
-      // 防御性校验：如果还没加载完成或不是数组，直接返回空数组，彻底避免抛错
-      if (!Array.isArray(this.licenseHistoryConfigKey)) {
-        return [];
-      }
-
-      return [...this.licenseHistoryConfigKey].sort((a, b) => {
-        return new Date(b.generationTime || 0) - new Date(a.generationTime || 0);
-      });
-    },
-
-    // 分页后的历史记录
-    paginatedLicenseHistory() {
-      const start = (this.currentPageNum - 1) * this.pageSize;
-      const end = start + this.pageSize;
-      return this.sortedLicenseHistory.slice(start, end);
-    },
-
-    // 激活码总页数
-    licenseTotalPages() {
-      return Math.ceil(this.sortedLicenseHistory.length / this.pageSize);
     },
 
     // 插件更新时间倒序排序
@@ -425,20 +401,15 @@ const App = {
     async getLicenseHistoryConfigKey(){
       try {
         // 1. 必须加 await 等待异步网络请求返回结果
-        const res = await ApiService.getLicenseHistoryConfigKey();
-
-        // 2. 兼容 axios 各种返回格式 (例如 res 或者是 res.data)
-        const data = res && res.data !== undefined ? res.data : res;
-
-        // 3. 校验数据格式，确保赋给 licenseHistoryConfigKey 的一定是数组
-        if (Array.isArray(data)) {
-          this.licenseHistoryConfigKey = data;
+        const res = await ApiService.getLicenseHistoryConfigKey(this.currentPageNum,this.pageSize);
+        if (res.success) {
+          this.licenseHistoryConfigKey = res.value;
         } else {
-          this.licenseHistoryConfigKey = [];
+          this.licenseHistoryConfigKey = {};
         }
       } catch (error) {
         console.error('加载历史记录失败:', error);
-        this.licenseHistoryConfigKey = [];
+        this.licenseHistoryConfigKey = {};
       }
     },
     async getLicenseHistory(){
@@ -452,23 +423,24 @@ const App = {
     },
     // 跳转到指定页
     goToPage(page) {
-      if (page >= 1 && page <= this.licenseTotalPages) {
+      if (page >= 1 && page <= this.licenseHistoryConfigKey.pages) {
         this.currentPageNum = page;
       }
+      this.getLicenseHistoryConfigKey();
     },
-
     // 上一页
     prevPage() {
       if (this.currentPageNum > 1) {
         this.currentPageNum--;
       }
+      this.getLicenseHistoryConfigKey();
     },
-
     // 下一页
     nextPage() {
-      if (this.currentPageNum < this.licenseTotalPages) {
+      if (this.currentPageNum < this.licenseHistoryConfigKey.pages) {
         this.currentPageNum++;
       }
+      this.getLicenseHistoryConfigKey();
     },
 
     // 插件更新时间分页
@@ -530,22 +502,23 @@ const App = {
     },
 
     // 删除单条激活码记录
-    async deleteLicenseRecord(delKey) {
+    async deleteLicenseRecord(codeId) {
       if (!confirm('确定要删除这条激活码记录吗？')) {
         return
       }
 
       try {
         // ✅ 等待删除完成
-        await this.delLicenseHistory(delKey);
+        await this.delLicenseHistory(codeId);
+
+        // 如果当前页仅有一条数据，删除成功后跳转到上一页
+        if (this.licenseHistoryConfigKey.total === 1 && this.currentPageNum > 1) {
+          this.currentPageNum--;
+        }
 
         // ✅ 删除成功后刷新数据
         await this.getLicenseHistoryConfigKey();
 
-        // 如果当前页没有数据了，跳转到上一页
-        if (this.paginatedLicenseHistory.length === 0 && this.currentPageNum > 1) {
-          this.currentPageNum--;
-        }
         Utils.showNotification('删除成功');
       } catch (error) {
         Utils.showNotification('删除失败，请重试', 'error');
@@ -556,15 +529,15 @@ const App = {
     clearAllLicenseRecords() {
       if (confirm('确定要清空所有激活码记录吗？此操作不可恢复。')) {
         // 删除缓存中的记录
-        this.delLicenseHistory('all')
-        this.licenseHistoryConfigKey = [];
+        ApiService.delLicenseHistoryAll();
+        this.licenseHistoryConfigKey = {};
         this.currentPageNum = 1;
         Utils.showNotification('已清空所有记录');
       }
     },
-    async delLicenseHistory(delKey) {
+    async delLicenseHistory(codeId) {
       try {
-        await ApiService.delLicenseHistory(delKey);
+        await ApiService.delLicenseHistory(codeId);
       } catch (error) {
         console.error('删除 API 调用失败:', error);
         throw error; // 抛出错误让上层处理
