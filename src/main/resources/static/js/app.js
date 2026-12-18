@@ -35,7 +35,8 @@ const App = {
       pluginPageNum: 1,
       pluginPageSize: 12,
       pluginTotal: 0,          // 无搜索关键字时的插件总数
-      pluginSearchQuery: '',   // 插件搜索关键字（服务端搜索）
+      pluginSearchQuery: '',   // 插件搜索输入框内容（输入时不自动查询，点击搜索按钮/回车后生效）
+      pluginKeyword: '',       // 已生效的插件搜索关键字（实际参与查询）
       pluginLoading: false,
       pluginRequestSeq: 0,     // 请求序号，用于丢弃过期响应
       products: [],
@@ -122,17 +123,6 @@ const App = {
       this.filterItems(newQuery)
     },
 
-    // 插件搜索关键字变化：防抖后从第一页重新查询
-    pluginSearchQuery() {
-      if (this.currentPage !== 'plugins') {
-        return
-      }
-      this.pluginPageNum = 1
-      if (this.debouncedLoadPlugins) {
-        this.debouncedLoadPlugins()
-      }
-    },
-
     currentPage(newPage) {
       this.searchQuery = ''
       // 重置过滤结果
@@ -140,9 +130,10 @@ const App = {
       if (newPage === 'plugins') {
         this.pluginPageNum = 1
         this.loadPlugins()
-      } else if (this.pluginSearchQuery) {
-        // 离开插件页时清空搜索词（此时 currentPage 已变更，不会触发重复查询）
+      } else {
+        // 离开插件页时清空搜索条件，返回时展示全量列表
         this.pluginSearchQuery = ''
+        this.pluginKeyword = ''
       }
       // 页面切换时滚动到顶部
       this.scrollToTop()
@@ -150,10 +141,6 @@ const App = {
   },
 
   mounted() {
-    // 插件搜索防抖
-    this.debouncedLoadPlugins = Utils.debounce(() => {
-      this.loadPlugins()
-    }, 350)
     // 加载激活配置项
     this.loadConfig()
     // 加载产品列表
@@ -282,7 +269,7 @@ const App = {
       const seq = ++this.pluginRequestSeq
       this.pluginLoading = true
       try {
-        const res = await ApiService.getPlugins(this.pluginPageNum, this.pluginPageSize, this.pluginSearchQuery)
+        const res = await ApiService.getPlugins(this.pluginPageNum, this.pluginPageSize, this.pluginKeyword)
         // 丢弃过期响应（如连续输入搜索词时先发后至的请求）
         if (seq !== this.pluginRequestSeq) {
           return
@@ -299,7 +286,7 @@ const App = {
           this.pluginPageNum = page.pageNum || this.pluginPageNum
           this.pluginPageSize = page.pageSize || this.pluginPageSize
           // 无搜索关键字时记录插件总数，用于展示 命中数/总数
-          if (!this.pluginSearchQuery.trim()) {
+          if (!this.pluginKeyword) {
             this.pluginTotal = page.total
           }
         } else {
@@ -316,6 +303,25 @@ const App = {
           this.pluginLoading = false
         }
       }
+    },
+
+    // 点击搜索按钮 / 输入框回车：以当前输入内容从第一页查询
+    searchPlugins() {
+      this.pluginKeyword = this.pluginSearchQuery.trim()
+      this.pluginPageNum = 1
+      this.loadPlugins()
+      this.scrollToPluginListTop()
+    },
+    // 清除搜索条件并恢复全量列表
+    clearPluginSearch() {
+      this.pluginSearchQuery = ''
+      if (!this.pluginKeyword) {
+        return
+      }
+      this.pluginKeyword = ''
+      this.pluginPageNum = 1
+      this.loadPlugins()
+      this.scrollToPluginListTop()
     },
 
     // 插件分页跳转

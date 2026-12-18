@@ -44,7 +44,6 @@
                 (
                     position(lower(#{keyword,jdbcType=VARCHAR}) in lower(name)) &gt; 0
                     or position(lower(#{keyword,jdbcType=VARCHAR}) in lower(coalesce(vendor_name, ''))) &gt; 0
-                    or position(lower(#{keyword,jdbcType=VARCHAR}) in lower(coalesce(product_code, ''))) &gt; 0
                 )
             </if>
         </where>
