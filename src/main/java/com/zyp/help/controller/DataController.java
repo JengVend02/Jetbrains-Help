@@ -83,12 +83,6 @@ public class DataController {
         return CommonContextHolder.version;
     }
 
-    @GetMapping("/license/history")
-    public Resp<PageWrapper<GenerateLicenseBody>> getLicenseHistory() {
-        CodeHistoryReq req = new CodeHistoryReq();
-        return licenseCodeService.query(req);
-    }
-
     @GetMapping("/license/history/configKey")
     public Resp<PageWrapper<GenerateLicenseBody>> getLicenseHistoryConfigKey(CodeHistoryReq req) {
         return licenseCodeService.query(req);

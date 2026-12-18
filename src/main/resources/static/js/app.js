@@ -24,7 +24,6 @@ const App = {
       },
       licenseTypes: Object.values(Utils.LicenseType),
       selectedItem: null,
-      licenseHistory: [],
       licenseHistoryConfigKey: {},
       generatedLicense: '',
       currentPageNum: 1,
@@ -410,15 +409,6 @@ const App = {
       } catch (error) {
         console.error('加载历史记录失败:', error);
         this.licenseHistoryConfigKey = {};
-      }
-    },
-    async getLicenseHistory(){
-      try {
-        // 1. 必须加 await 等待异步网络请求返回结果
-        this.licenseHistory = await ApiService.getLicenseHistory();
-      } catch (error) {
-        console.error('加载历史记录失败:', error);
-        this.licenseHistory = [];
       }
     },
     // 跳转到指定页

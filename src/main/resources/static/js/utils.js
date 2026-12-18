@@ -280,11 +280,6 @@ const ApiService = {
     return await this.get(`/license-code/generate?${params}`)
   },
 
-  // 获取授权历史
-  async getLicenseHistory() {
-    return await this.get('/api/license/history')
-  },
-
   // 获取授权历史(指定用户)
   getLicenseHistoryConfigKey(pageNumber,pageSize) {
     const configKey = StorageService.getConfigKey();
