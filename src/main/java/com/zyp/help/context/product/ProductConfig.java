@@ -1,7 +1,6 @@
 package com.zyp.help.context.product;
 
 import cn.hutool.extra.spring.SpringUtil;
-import com.zyp.help.context.product.model.Product;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -28,9 +27,6 @@ public class ProductConfig {
 
     // ==================== 常量定义 ====================
 
-    /** 产品信息配置文件路径 */
-    public static final String PRODUCT_JSON_FILE_NAME = "external/data/product.json";
-
     /** JetBrains产票基础URL */
     public static final String PRODUCT_BASIC_URL = "https://data.services.jetbrains.com";
 
@@ -39,11 +35,6 @@ public class ProductConfig {
 
     /** 产品icon地址模板 */
     public static final String PRODUCT_ICON_URL = "https://resources.jetbrains.com/storage/logos/web/{product}/{product}.svg";
-
-    // ==================== 静态字段 ====================
-
-    /** 产品信息缓存列表，存储所有加载的产品信息 */
-    public static Product productCache;
 
     // ==================== 配置字段 ====================
 

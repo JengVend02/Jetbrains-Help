@@ -1,11 +1,12 @@
 package com.zyp.help.context;
 
+import cn.hutool.extra.spring.SpringUtil;
 import com.zyp.help.context.common.UpdateTimeCache;
 import com.zyp.help.context.product.ProductConfig;
 import com.zyp.help.context.product.model.ProductCache;
 import com.zyp.help.context.product.service.ProductProcessService;
 import com.zyp.help.context.product.service.ProductApiService;
-import com.zyp.help.context.product.service.ProductCacheService;
+import com.zyp.help.service.ProductService;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,14 +19,14 @@ import java.util.concurrent.CompletableFuture;
  * JetBrains产品信息上下文管理器
  *
  * <p>此类负责管理JetBrains所有IDE产品的信息，包括产品名称、产品代码和图标等。
- * 产品信息从JSON配置文件中加载，用于许可证生成时的产品选择和识别。
+ * 产品信息持久化在数据库中，每次获取均直接查询数据库，不再使用内存缓存。
  *
  * <p>主要功能：
  * <ul>
- *   <li>从JSON文件加载JetBrains产品信息</li>
- *   <li>提供产品信息的缓存和访问接口</li>
+ *   <li>从数据库加载JetBrains产品信息</li>
  *   <li>支持产品代码到产品名称的映射</li>
  *   <li>为许可证生成提供产品代码列表</li>
+ *   <li>定期从JetBrains官方API刷新产品信息并写入数据库</li>
  * </ul>
  *
  * <p>支持的产品包括：
@@ -55,25 +56,9 @@ import java.util.concurrent.CompletableFuture;
 @Slf4j(topic = "产品上下文")
 @NoArgsConstructor(access = AccessLevel.PRIVATE)  // 防止实例化
 public class ProductsContextHolder {
-    public static void init() {
-        log.info("开始初始化产品上下文...");
-
-        try {
-            // 从缓存加载产品数据
-            ProductConfig.productCache = ProductCacheService.loadFromProductCache();
-            log.info("产品上下文初始化成功！加载产品数量: {}", ProductConfig.productCache.getProduct().size());
-
-            // 启动异步刷新任务获取最新数据
-            // refreshJsonFile();
-
-        } catch (Exception e) {
-            log.error("产品上下文初始化失败", e);
-            throw e;
-        }
-    }
 
     /**
-     * 刷新产品信息文件
+     * 刷新产品信息（从API获取后写入数据库）
      */
     public static void refreshJsonFile() {
         ProductConfig config = ProductConfig.getInstance();
@@ -88,15 +73,18 @@ public class ProductsContextHolder {
         log.info("刷新配置 -> 超时时间: {}ms", config.getTimeout());
 
         // 1. 从API获取所有产品
-        // 2. 过滤产品（排除已存在）
+        // 2. 从数据库读取已有产品并过滤
         // 3. 转换为缓存对象
-        // 4. 保存到缓存
+        // 4. 保存到数据库
         CompletableFuture.supplyAsync(ProductApiService::fetchAllProducts)
                 // 2. 过滤产品列表
-                .thenApply(ProductProcessService::filterProducts)
+                .thenApply(apiProducts -> {
+                    List<ProductCache> existingProducts = SpringUtil.getBean(ProductService.class).listProducts();
+                    return ProductProcessService.filterProducts(apiProducts, existingProducts);
+                })
                 // 3. 转换为缓存对象
                 .thenApply(ProductProcessService::convertToCache)
-                // 4. 保存到缓存
+                // 4. 保存到数据库
                 .thenAccept(ProductsContextHolder::saveNewProducts)
                 .thenRun(() -> log.info("产品刷新成功!"))
                 .exceptionally(throwable -> {
@@ -106,7 +94,7 @@ public class ProductsContextHolder {
     }
 
     /**
-     * 保存新产品到缓存
+     * 保存新产品到数据库
      * @param newProducts 新获取的产品列表
      */
     private static void saveNewProducts(List<ProductCache> newProducts) {
@@ -115,21 +103,9 @@ public class ProductsContextHolder {
             return;
         }
 
-        Integer oldNum = ProductConfig.productCache.getProduct().size();
-        Integer addNum = newProducts.size();
-        log.info("源大小 => [{}], 新增大小 => [{}]", oldNum, addNum);
+        ProductService productService = SpringUtil.getBean(ProductService.class);
+        UpdateTimeCache updateTimeCache = productService.saveNewProducts(newProducts);
 
-        // 合并到内存缓存
-        ProductConfig.productCache.addProductCache(newProducts);
-
-        // 创建更新时间缓存
-        UpdateTimeCache updateTimeCache = new UpdateTimeCache(oldNum, addNum);
-        // 合并到更新时间缓存
-        ProductConfig.productCache.addUpdateTime(updateTimeCache);
-
-        // 保存到文件
-        ProductCacheService.saveToCache(ProductConfig.productCache);
-
-        log.info("产品缓存已更新，当前总数: {}, 更新时间: {}", updateTimeCache.getNewNum(), updateTimeCache.getUpdateTime());
+        log.info("产品数据已更新，当前总数: {}, 更新时间: {}", updateTimeCache.getNewNum(), updateTimeCache.getUpdateTime());
     }
 }

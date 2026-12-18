@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.zyp.help.mapper.ProductMapper">
+
+    <select id="queryAll" resultType="com.zyp.help.context.product.model.ProductCache">
+        select name, product_code, link, description, icon
+        from jetbrains.product
+        order by sort_order, create_time
+    </select>
+
+    <select id="count" resultType="int">
+        select count(*)
+        from jetbrains.product
+    </select>
+
+    <select id="maxSortOrder" resultType="int">
+        select coalesce(max(sort_order), 0)
+        from jetbrains.product
+    </select>
+
+    <insert id="insertBatch">
+        insert into jetbrains.product(name, product_code, link, description, icon, sort_order)
+        values
+        <foreach collection="products" item="p" index="idx" separator=",">
+            (
+                #{p.name,jdbcType=VARCHAR},
+                #{p.productCode,jdbcType=VARCHAR},
+                #{p.link,jdbcType=VARCHAR},
+                #{p.description,jdbcType=VARCHAR},
+                #{p.icon,jdbcType=VARCHAR},
+                #{baseSort} + #{idx} + 1
+            )
+        </foreach>
+    </insert>
+
+    <select id="queryUpdateTime" resultType="com.zyp.help.context.common.UpdateTimeCache">
+        select old_num, add_num, new_num, update_time
+        from jetbrains.product_update_time
+        order by create_time, update_time
+    </select>
+
+    <insert id="insertUpdateTime">
+        insert into jetbrains.product_update_time(old_num, add_num, new_num, update_time)
+        values (
+            #{oldNum,jdbcType=INTEGER},
+            #{addNum,jdbcType=INTEGER},
+            #{newNum,jdbcType=INTEGER},
+            #{updateTime,jdbcType=VARCHAR}
+        )
+    </insert>
+</mapper>

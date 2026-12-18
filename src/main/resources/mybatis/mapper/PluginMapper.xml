@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.zyp.help.mapper.PluginMapper">
+
+    <resultMap id="pluginResultMap" type="com.zyp.help.context.plugin.model.PluginCache">
+        <id column="plugin_id" property="id"/>
+        <result column="name" property="name"/>
+        <result column="product_code" property="productCode"/>
+        <result column="link" property="link"/>
+        <result column="pricing_model" property="pricingModel"/>
+        <result column="icon" property="icon"/>
+        <result column="rating" property="rating"/>
+        <result column="rating_object" property="ratingObject"
+                typeHandler="com.zyp.help.config.handlers.RatingObjectTypeHandler"/>
+        <result column="bayesian_rating" property="bayesianRating"/>
+        <result column="vendor_id" property="vendor.id"/>
+        <result column="vendor_name" property="vendor.name"/>
+        <result column="vendor_is_verified" property="vendor.isVerified"/>
+    </resultMap>
+
+    <select id="queryAll" resultMap="pluginResultMap">
+        select plugin_id, name, product_code, link, pricing_model, icon, rating,
+               rating_object, bayesian_rating, vendor_id, vendor_name, vendor_is_verified
+        from jetbrains.plugin
+        order by sort_order asc, create_time asc
+    </select>
+
+    <select id="count" resultType="int">
+        select count(*)
+        from jetbrains.plugin
+    </select>
+
+    <select id="maxSortOrder" resultType="int">
+        select coalesce(max(sort_order), 0)
+        from jetbrains.plugin
+    </select>
+
+    <insert id="insertBatch">
+        insert into jetbrains.plugin(
+            plugin_id, name, product_code, link, pricing_model, icon, rating,
+            rating_object, bayesian_rating, vendor_id, vendor_name, vendor_is_verified, sort_order
+        )
+        values
+        <foreach collection="plugins" item="p" index="idx" separator=",">
+            (
+                #{p.id,jdbcType=BIGINT},
+                #{p.name,jdbcType=VARCHAR},
+                #{p.productCode,jdbcType=VARCHAR},
+                #{p.link,jdbcType=VARCHAR},
+                #{p.pricingModel,jdbcType=VARCHAR},
+                #{p.icon,jdbcType=VARCHAR},
+                #{p.rating,jdbcType=DOUBLE},
+                #{p.ratingObject,jdbcType=VARCHAR,typeHandler=com.zyp.help.config.handlers.RatingObjectTypeHandler},
+                #{p.bayesianRating,jdbcType=DOUBLE},
+                #{p.vendor.id,jdbcType=BIGINT},
+                #{p.vendor.name,jdbcType=VARCHAR},
+                #{p.vendor.isVerified,jdbcType=BOOLEAN},
+                #{baseSort} + #{idx} + 1
+            )
+        </foreach>
+    </insert>
+
+    <update id="updateBatch">
+        update jetbrains.plugin as p set
+            rating = v.rating::double precision,
+            icon = v.icon,
+            bayesian_rating = v.bayesian_rating::double precision,
+            rating_object = v.rating_object
+        from (values
+        <foreach collection="plugins" item="p" index="idx" separator=",">
+            (
+                #{p.id,jdbcType=BIGINT},
+                #{p.rating,jdbcType=DOUBLE},
+                #{p.icon,jdbcType=VARCHAR},
+                #{p.bayesianRating,jdbcType=DOUBLE},
+                #{p.ratingObject,jdbcType=VARCHAR,typeHandler=com.zyp.help.config.handlers.RatingObjectTypeHandler}
+            )
+        </foreach>
+        ) as v(plugin_id, rating, icon, bayesian_rating, rating_object)
+        where p.plugin_id = v.plugin_id::bigint
+    </update>
+
+    <select id="queryUpdateTime" resultType="com.zyp.help.context.common.UpdateTimeCache">
+        select old_num, add_num, new_num, update_time
+        from jetbrains.plugin_update_time
+        order by create_time, update_time
+    </select>
+
+    <insert id="insertUpdateTime">
+        insert into jetbrains.plugin_update_time(old_num, add_num, new_num, update_time)
+        values (
+            #{oldNum,jdbcType=INTEGER},
+            #{addNum,jdbcType=INTEGER},
+            #{newNum,jdbcType=INTEGER},
+            #{updateTime,jdbcType=VARCHAR}
+        )
+    </insert>
+</mapper>

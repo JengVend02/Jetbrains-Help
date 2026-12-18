@@ -69,10 +69,9 @@ public class JetbrainsHelpApplication {
      * 
      * <p>初始化顺序说明：
      * <ol>
-     *   <li>产品上下文 - 初始化JetBrains产品信息</li>
-     *   <li>插件上下文 - 初始化JetBrains插件信息</li>
      *   <li>证书上下文 - 初始化RSA密钥对和X.509证书</li>
      *   <li>代理上下文 - 初始化ja-netfilter代理配置</li>
+     *   <li>通用上下文 - 初始化通用信息</li>
      * </ol>
      * 
      * @throws Exception 当初始化过程中发生错误时抛出异常
@@ -82,9 +81,7 @@ public class JetbrainsHelpApplication {
     public void ready() {
         log.info("开始初始化应用程序组件...");
         
-        // 按顺序初始化各个上下文组件
-        ProductsContextHolder.init();     // 初始化产品信息上下文
-        PluginsContextHolder.init();      // 初始化插件信息上下文
+        // 按顺序初始化各个上下文组件（产品、插件信息已持久化到数据库，无需启动时初始化）
         CertificateContextHolder.init();  // 初始化证书和密钥上下文
         AgentContextHolder.init();        // 初始化ja-netfilter代理上下文
         CommonContextHolder.init();       // 初始化通用信息

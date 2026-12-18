@@ -35,17 +35,18 @@ public class ProductProcessService {
      *   <li>排除已存在于缓存中的产品</li>
      * </ul>
      *
-     * @param productList 原始产品列表
+     * @param productList     原始产品列表
+     * @param existingProducts 数据库中已存在的产品列表
      * @return 过滤后的产品列表
      */
-    public static List<ProductInfo> filterProducts(List<ProductInfo> productList) {
+    public static List<ProductInfo> filterProducts(List<ProductInfo> productList, List<ProductCache> existingProducts) {
         if (productList == null || productList.isEmpty()) {
             log.warn("产品列表为空，返回空结果");
             return Collections.emptyList();
         }
 
-        // 缓存列表：以逗号分割的字符串
-        String existingCacheLinks = ","+ ProductConfig.productCache.getProduct().stream()
+        // 已有产品链接：以逗号分割的字符串
+        String existingCacheLinks = "," + (existingProducts == null ? Collections.<ProductCache>emptyList() : existingProducts).stream()
         .map(productCache -> productCache.getLink().endsWith("/") ? productCache.getLink().substring(0, productCache.getLink().length() - 1) : productCache.getLink())
         .collect(Collectors.joining(","));
 

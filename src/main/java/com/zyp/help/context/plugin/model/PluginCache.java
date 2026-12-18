@@ -42,11 +42,16 @@ public class PluginCache {
 
     public PluginCache setRatingObject(RatingObject ratingObject) {
         this.ratingObject = ratingObject;
-        setBayesianRating();
+        if (ratingObject != null) {
+            setBayesianRating();
+        }
         return this;
     }
 
     public void setBayesianRating() {
+        if (this.ratingObject == null || this.ratingObject.votes == null) {
+            return;
+        }
         // 1. 统计实际加权总分与实际总票数 v
         double weightedSum = 0.0;
         int totalVotes = 0;

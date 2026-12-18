@@ -1,11 +1,13 @@
 package com.zyp.help.context;
 
+import cn.hutool.extra.spring.SpringUtil;
 import com.zyp.help.context.plugin.PluginConfig;
 import com.zyp.help.context.plugin.model.PluginCache;
+import com.zyp.help.context.plugin.model.PluginList;
 import com.zyp.help.context.common.UpdateTimeCache;
 import com.zyp.help.context.plugin.service.PluginApiService;
-import com.zyp.help.context.plugin.service.PluginCacheService;
 import com.zyp.help.context.plugin.service.PluginProcessService;
+import com.zyp.help.service.PluginService;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,22 +21,13 @@ import java.util.concurrent.TimeUnit;
  * JetBrains插件信息上下文管理器
  *
  * <p>此类负责管理JetBrains插件市场中付费插件的信息，包括插件ID、名称、产品代码、定价模式等。
- * 插件信息通过JetBrains官方API实时获取，并缓存到本地JSON文件中，用于许可证生成时的插件选择。
+ * 插件信息持久化在数据库中，每次获取均直接查询数据库，不再使用内存缓存或本地JSON文件。
  *
  * <p>主要功能：
  * <ul>
- *   <li>从JetBrains插件市场API获取插件信息</li>
- *   <li>过滤和缓存付费插件信息</li>
+ *   <li>从JetBrains插件市场API获取插件信息并写入数据库</li>
  *   <li>定期刷新插件信息以保持最新状态</li>
  *   <li>为许可证生成提供插件产品代码</li>
- * </ul>
- *
- * <p>架构优化：
- * <ul>
- *   <li>配置管理 - {@link PluginConfig}: 统一管理所有配置参数</li>
- *   <li>网络服务 - {@link PluginApiService}: 处理所有API请求</li>
- *   <li>缓存服务 - {@link PluginCacheService}: 管理本地文件缓存</li>
- *   <li>业务处理 - {@link PluginProcessService}: 处理数据转换和过滤</li>
  * </ul>
  *
  * @author zyp
@@ -48,33 +41,7 @@ public class PluginsContextHolder {
     // ==================== 核心方法 ====================
 
     /**
-     * 初始化插件上下文
-     *
-     * <p>此方法负责初始化插件信息管理系统，包括加载本地缓存和启动刷新任务。
-     * 如果本地缓存文件不存在或格式错误，会自动从网络获取最新数据。
-     *
-     * @throws IllegalArgumentException 当文件读取失败时抛出
-     */
-    public static void init() {
-        log.info("开始初始化插件上下文...");
-
-        try {
-            // 从缓存加载插件数据,插件更新时间数据
-            PluginConfig.pluginCache = PluginCacheService.loadFromPluginCache();
-            log.info("插件上下文初始化成功！加载插件数量: {}", PluginConfig.pluginCache.getPlugin().size());
-
-            // 启动异步刷新任务获取最新数据
-            // refreshJsonFile();
-
-        } catch (Exception e) {
-            log.error("插件上下文初始化失败", e);
-            throw e;
-        }
-    }
-
-
-    /**
-     * 刷新插件信息文件
+     * 刷新插件信息（从API获取后写入数据库）
      *
      * <p>使用多线程分页方式从JetBrains插件市场获取所有插件信息。
      * 该方法会根据配置文件中的参数来控制并发数量和分页大小。
@@ -95,15 +62,24 @@ public class PluginsContextHolder {
         // 初始化线程池
         initExecutorService(config.getThreadCount());
 
+        PluginService pluginService = SpringUtil.getBean(PluginService.class);
+
         // 启动异步刷新任务
         CompletableFuture
                 // 1. 从API获取所有插件
             .supplyAsync(PluginApiService::fetchAllPlugins, PluginConfig.executorService)
-                // 2. 过滤并更新插件(评分)列表
-            .thenApply(PluginProcessService::filterPlugins)
+                // 2. 读取数据库已有插件，过滤并更新已存在插件的评分/图标信息
+            .thenApply(pluginList -> {
+                List<PluginCache> existingPlugins = pluginService.listPlugins();
+                List<PluginList.Plugin> filteredPlugins =
+                        PluginProcessService.filterPlugins(pluginList, existingPlugins);
+                // 已存在插件的评分/图标变更持久化到数据库
+                pluginService.updateExistingPlugins(existingPlugins);
+                return filteredPlugins;
+            })
                 // 3. 转换为缓存对象
             .thenApply(PluginProcessService::convertToCache)
-                // 4. 保存到缓存
+                // 4. 保存到数据库
             .thenAccept(PluginsContextHolder::saveNewPlugins)
             .thenRun(() -> log.info("多线程刷新成功!"))
             .exceptionally(throwable -> {
@@ -113,30 +89,22 @@ public class PluginsContextHolder {
     }
 
     /**
-     * 保存新插件到缓存
+     * 保存新插件到数据库
      *
      * @param newPlugins 新获取的插件列表
      */
     private static void saveNewPlugins(List<PluginCache> newPlugins) {
-        Integer oldNum = PluginConfig.pluginCache.getPlugin().size();
         int addNum = (newPlugins == null) ? 0 : newPlugins.size();
 
-        // 仅在有新插件时合并新增数据和更新时间
+        // 仅在有新插件时写入新增数据和更新时间
         if (addNum > 0) {
-            log.info("源大小 => [{}], 新增大小 => [{}]", oldNum, addNum);
-            // 新增插件合并到内存缓存
-            PluginConfig.pluginCache.addPluginCache(newPlugins);
-
-            // 创建更新时间缓存
-            UpdateTimeCache updateTimeCache = new UpdateTimeCache(oldNum, addNum);
-            // 更新时间合并到内存缓存
-            PluginConfig.pluginCache.addUpdateTime(updateTimeCache);
-            log.info("插件缓存已更新，当前总数: {}, 更新时间: {}", updateTimeCache.getNewNum(),updateTimeCache.getUpdateTime());
+            PluginService pluginService = SpringUtil.getBean(PluginService.class);
+            UpdateTimeCache updateTimeCache = pluginService.saveNewPlugins(newPlugins);
+            log.info("插件数据已更新，当前总数: {}, 更新时间: {}",
+                    updateTimeCache.getNewNum(), updateTimeCache.getUpdateTime());
         } else {
             log.info("没有新增插件，仅更新已存在插件的评分/图标等信息");
         }
-        // 保存到文件
-        PluginCacheService.saveToCache(PluginConfig.pluginCache);
     }
 
     /**

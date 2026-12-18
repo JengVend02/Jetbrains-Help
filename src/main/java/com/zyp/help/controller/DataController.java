@@ -2,16 +2,16 @@ package com.zyp.help.controller;
 
 import com.zyp.help.context.CommonContextHolder;
 import com.zyp.help.context.license.model.GenerateLicenseBody;
-import com.zyp.help.context.plugin.PluginConfig;
 import com.zyp.help.context.plugin.model.PluginCache;
 import com.zyp.help.context.common.UpdateTimeCache;
-import com.zyp.help.context.product.ProductConfig;
 import com.zyp.help.context.product.model.ProductCache;
 import com.zyp.help.request.licenseCode.CodeHistoryReq;
 import com.zyp.help.request.licenseCode.DelCodeHistoryReq;
 import com.zyp.help.response.PageWrapper;
 import com.zyp.help.response.Resp;
 import com.zyp.help.service.LicenseCodeService;
+import com.zyp.help.service.PluginService;
+import com.zyp.help.service.ProductService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -46,13 +46,20 @@ public class DataController {
     @Resource
     LicenseCodeService licenseCodeService;
 
+    @Resource
+    ProductService productService;
+
+    @Resource
+    PluginService pluginService;
+
     /**
      * 获取JetBrains产品列表
      */
     @GetMapping("/products")
     public List<ProductCache> getProducts() {
-        log.debug("获取产品列表，产品数量: {}", ProductConfig.productCache.getProduct().size());
-        return ProductConfig.productCache.getProduct();
+        List<ProductCache> products = productService.listProducts();
+        log.debug("获取产品列表，产品数量: {}", products.size());
+        return products;
     }
 
     /**
@@ -60,8 +67,9 @@ public class DataController {
      */
     @GetMapping("/plugins")
     public List<PluginCache> getPlugins() {
-        log.debug("获取插件列表，插件数量: {}", PluginConfig.pluginCache.getPlugin().size());
-        return PluginConfig.pluginCache.getPlugin();
+        List<PluginCache> plugins = pluginService.listPlugins();
+        log.debug("获取插件列表，插件数量: {}", plugins.size());
+        return plugins;
     }
 
     /**
@@ -69,12 +77,12 @@ public class DataController {
      */
     @GetMapping("/plugins/lastUpdateTime")
     public List<UpdateTimeCache> getPluginLastUpdateTime() {
-        return PluginConfig.pluginCache.getUpdateTime();
+        return pluginService.listUpdateTime();
     }
 
     @GetMapping("/products/lastUpdateTime")
     public List<UpdateTimeCache> getProductLastUpdateTime() {
-        return ProductConfig.productCache.getUpdateTime();
+        return productService.listUpdateTime();
     }
 
 

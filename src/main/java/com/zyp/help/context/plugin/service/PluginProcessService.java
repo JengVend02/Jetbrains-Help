@@ -40,25 +40,28 @@ public class PluginProcessService {
      *   <li>更新插件评分</li>
      * </ul>
      *
-     * @param pluginList 原始插件列表
+     * @param pluginList       原始插件列表
+     * @param existingPlugins  数据库中已存在的插件列表
      * @return 过滤后的插件列表
      */
-    public static List<PluginList.Plugin> filterPlugins(PluginList pluginList) {
+    public static List<PluginList.Plugin> filterPlugins(PluginList pluginList, List<PluginCache> existingPlugins) {
         if (pluginList == null || pluginList.getPlugins() == null) {
             log.warn("插件列表为空，返回空结果");
             return Collections.emptyList();
         }
 
-        // Map<id,index> id(插件的唯一标识) index(插件在缓存中的索引)
-        Map<Long, Integer> existingCache  = new HashMap<>();
-        for (int i = 0; i < PluginConfig.pluginCache.getPlugin().size(); i++) {
-            PluginCache pluginCache = PluginConfig.pluginCache.getPlugin().get(i);
-            existingCache.put(pluginCache.getId(),i);
+        // Map<id,index> id(插件的唯一标识) index(插件在已有列表中的索引)
+        Map<Long, Integer> existingCache = new HashMap<>();
+        if (existingPlugins != null) {
+            for (int i = 0; i < existingPlugins.size(); i++) {
+                PluginCache pluginCache = existingPlugins.get(i);
+                existingCache.put(pluginCache.getId(), i);
+            }
         }
 
         List<PluginList.Plugin> filteredPlugins = pluginList.getPlugins()
             .stream()
-            .filter(plugin -> !isPluginExists(plugin, existingCache))
+            .filter(plugin -> !isPluginExists(plugin, existingCache, existingPlugins))
             .collect(Collectors.toList());
 
         log.info("插件过滤完成 -> 原始数量: {}, 过滤后数量: {}",
@@ -144,26 +147,28 @@ public class PluginProcessService {
     }
 
     /**
-     * 检查插件是否已存在于缓存中,并更新已存在插件的评分
+     * 检查插件是否已存在于数据库中,并更新已存在插件的评分
      *
      * @param plugin 插件基本信息
-     * @param existingCache 现有缓存
+     * @param existingCache 现有插件索引
+     * @param existingPlugins 数据库中已存在的插件列表
      * @return 如果存在返回true，否则返回false
      */
-    private static boolean isPluginExists(PluginList.Plugin plugin, Map<Long, Integer> existingCache) {
-        if (existingCache == null || existingCache.isEmpty()) {
+    private static boolean isPluginExists(PluginList.Plugin plugin, Map<Long, Integer> existingCache, List<PluginCache> existingPlugins) {
+        if (existingCache == null || existingCache.isEmpty() || existingPlugins == null) {
             return false;
         }
-        // 获取缓存中该插件的索引
+        // 获取已有列表中该插件的索引
         Integer index = existingCache.get(plugin.getId());
-        // 缓存中存在插件索引
+        // 已有列表中存在插件索引
         if (!ObjectUtils.isEmpty(index)) {
+            PluginCache existing = existingPlugins.get(index);
             // 更新插件评分
-            PluginConfig.pluginCache.getPlugin().get(index).setRating(plugin.getRating());
+            existing.setRating(plugin.getRating());
             // 更新插件图标
-            PluginConfig.pluginCache.getPlugin().get(index).setIcon(buildUrl(plugin.getIcon()));
+            existing.setIcon(buildUrl(plugin.getIcon()));
             // 更新插件贝叶斯评分
-            PluginConfig.pluginCache.getPlugin().get(index).setRatingObject(PluginApiService.bayesianRating(plugin.getId()));
+            existing.setRatingObject(PluginApiService.bayesianRating(plugin.getId()));
             return true;
         }
         return false;

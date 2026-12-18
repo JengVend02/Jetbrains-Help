@@ -10,6 +10,7 @@ import cn.hutool.crypto.PemUtil;
 import cn.hutool.crypto.SecureUtil;
 import cn.hutool.crypto.SignUtil;
 import cn.hutool.crypto.asymmetric.Sign;
+import cn.hutool.extra.spring.SpringUtil;
 import cn.hutool.json.JSONUtil;
 
 import java.util.Collection;
@@ -17,10 +18,10 @@ import java.util.stream.Collectors;
 
 import com.zyp.help.context.certificate.CertificateConfig;
 import com.zyp.help.context.license.model.GenerateLicenseBody;
-import com.zyp.help.context.plugin.PluginConfig;
 import com.zyp.help.context.plugin.model.PluginCache;
-import com.zyp.help.context.product.ProductConfig;
 import com.zyp.help.context.product.model.ProductCache;
+import com.zyp.help.service.PluginService;
+import com.zyp.help.service.ProductService;
 import lombok.AccessLevel;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -99,8 +100,9 @@ public class LicenseContextHolder {
         if (CharSequenceUtil.isBlank(body.getProductCode())) {
             // 未指定产品代码，自动包含所有可用产品
 
-            // 获取所有JetBrains IDE产品代码
-            List<String> productCodeList = ProductConfig.productCache.getProduct()
+            // 从数据库获取所有JetBrains IDE产品代码
+            List<ProductCache> products = SpringUtil.getBean(ProductService.class).listProducts();
+            List<String> productCodeList = products
                     .stream()
                     .map(ProductCache::getProductCode)  // 提取产品代码
                     .filter(StrUtil::isNotBlank)  // 过滤空值
@@ -108,8 +110,9 @@ public class LicenseContextHolder {
                     .flatMap(Collection::stream)  // 展平成一维数据流
                     .collect(Collectors.toList());
 
-            // 获取所有付费插件代码
-            List<String> pluginCodeList = PluginConfig.pluginCache.getPlugin()
+            // 从数据库获取所有付费插件代码
+            List<PluginCache> plugins = SpringUtil.getBean(PluginService.class).listPlugins();
+            List<String> pluginCodeList = plugins
                     .stream()
                     .map(PluginCache::getProductCode)  // 提取插件产品代码
                     .filter(StrUtil::isNotBlank)  // 过滤空值
