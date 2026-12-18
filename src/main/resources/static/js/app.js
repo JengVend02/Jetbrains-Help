@@ -37,6 +37,7 @@ const App = {
       pluginTotal: 0,          // 无搜索关键字时的插件总数
       pluginSearchQuery: '',   // 插件搜索输入框内容（输入时不自动查询，点击搜索按钮/回车后生效）
       pluginKeyword: '',       // 已生效的插件搜索关键字（实际参与查询）
+      pluginResultKeyword: '', // 当前列表结果对应的关键字（徽标/空态/特殊卡片以此为准，避免请求期间闪烁）
       pluginLoading: false,
       pluginRequestSeq: 0,     // 请求序号，用于丢弃过期响应
       products: [],
@@ -134,6 +135,7 @@ const App = {
         // 离开插件页时清空搜索条件，返回时展示全量列表
         this.pluginSearchQuery = ''
         this.pluginKeyword = ''
+        this.pluginResultKeyword = ''
       }
       // 页面切换时滚动到顶部
       this.scrollToTop()
@@ -267,9 +269,10 @@ const App = {
     // 分页加载插件（服务端分页 + 关键字搜索）
     async loadPlugins() {
       const seq = ++this.pluginRequestSeq
+      const keyword = this.pluginKeyword
       this.pluginLoading = true
       try {
-        const res = await ApiService.getPlugins(this.pluginPageNum, this.pluginPageSize, this.pluginKeyword)
+        const res = await ApiService.getPlugins(this.pluginPageNum, this.pluginPageSize, keyword)
         // 丢弃过期响应（如连续输入搜索词时先发后至的请求）
         if (seq !== this.pluginRequestSeq) {
           return
@@ -285,12 +288,14 @@ const App = {
           this.pluginPage = page
           this.pluginPageNum = page.pageNum || this.pluginPageNum
           this.pluginPageSize = page.pageSize || this.pluginPageSize
+          this.pluginResultKeyword = keyword
           // 无搜索关键字时记录插件总数，用于展示 命中数/总数
-          if (!this.pluginKeyword) {
+          if (!keyword) {
             this.pluginTotal = page.total
           }
         } else {
           this.pluginPage = { list: [], total: 0, pageNum: 1, pageSize: this.pluginPageSize, pages: 0 }
+          this.pluginResultKeyword = keyword
           Utils.showNotification((res && res.msg) || '加载插件列表失败', 'error')
         }
       } catch (error) {
