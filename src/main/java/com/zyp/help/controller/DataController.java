@@ -7,6 +7,7 @@ import com.zyp.help.context.common.UpdateTimeCache;
 import com.zyp.help.context.product.model.ProductCache;
 import com.zyp.help.request.licenseCode.CodeHistoryReq;
 import com.zyp.help.request.licenseCode.DelCodeHistoryReq;
+import com.zyp.help.request.plugin.PluginQueryReq;
 import com.zyp.help.response.PageWrapper;
 import com.zyp.help.response.Resp;
 import com.zyp.help.service.LicenseCodeService;
@@ -63,13 +64,15 @@ public class DataController {
     }
 
     /**
-     * 获取JetBrains付费插件列表
+     * 分页获取JetBrains插件列表（支持关键字搜索）
      */
     @GetMapping("/plugins")
-    public List<PluginCache> getPlugins() {
-        List<PluginCache> plugins = pluginService.listPlugins();
-        log.debug("获取插件列表，插件数量: {}", plugins.size());
-        return plugins;
+    public Resp<PageWrapper<PluginCache>> getPlugins(PluginQueryReq req) {
+        Resp<PageWrapper<PluginCache>> resp = pluginService.queryPlugins(req);
+        PageWrapper<PluginCache> page = resp.getValue();
+        log.debug("分页查询插件，关键字: {}，页码: {}，每页: {}，命中: {}",
+                req.getKeyword(), page.getPageNum(), page.getPageSize(), page.getTotal());
+        return resp;
     }
 
     /**

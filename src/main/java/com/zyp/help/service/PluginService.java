@@ -2,6 +2,9 @@ package com.zyp.help.service;
 
 import com.zyp.help.context.common.UpdateTimeCache;
 import com.zyp.help.context.plugin.model.PluginCache;
+import com.zyp.help.request.plugin.PluginQueryReq;
+import com.zyp.help.response.PageWrapper;
+import com.zyp.help.response.Resp;
 
 import java.util.List;
 
@@ -14,6 +17,11 @@ public interface PluginService {
      * 查询全部插件（直接查询数据库）
      */
     List<PluginCache> listPlugins();
+
+    /**
+     * 分页查询插件，支持关键字搜索
+     */
+    Resp<PageWrapper<PluginCache>> queryPlugins(PluginQueryReq req);
 
     /**
      * 查询插件更新时间记录（直接查询数据库）

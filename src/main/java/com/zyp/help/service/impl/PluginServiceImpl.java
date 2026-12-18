@@ -1,8 +1,13 @@
 package com.zyp.help.service.impl;
 
+import com.github.pagehelper.Page;
+import com.github.pagehelper.PageHelper;
 import com.zyp.help.context.common.UpdateTimeCache;
 import com.zyp.help.context.plugin.model.PluginCache;
 import com.zyp.help.mapper.PluginMapper;
+import com.zyp.help.request.plugin.PluginQueryReq;
+import com.zyp.help.response.PageWrapper;
+import com.zyp.help.response.Resp;
 import com.zyp.help.service.PluginService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,12 +18,32 @@ import java.util.List;
 @Service
 public class PluginServiceImpl implements PluginService {
 
+    /** 默认每页条数 */
+    private static final int DEFAULT_PAGE_SIZE = 12;
+
+    /** 每页最大条数，防止一次拉取过多数据 */
+    private static final int MAX_PAGE_SIZE = 100;
+
     @Resource
     PluginMapper pluginMapper;
 
     @Override
     public List<PluginCache> listPlugins() {
         return pluginMapper.queryAll();
+    }
+
+    @Override
+    public Resp<PageWrapper<PluginCache>> queryPlugins(PluginQueryReq req) {
+        int pageNum = Math.max(req.getPageNumber(), 1);
+        int pageSize = req.getPageSize() <= 0 ? DEFAULT_PAGE_SIZE : Math.min(req.getPageSize(), MAX_PAGE_SIZE);
+        String keyword = req.getKeyword() == null ? null : req.getKeyword().trim();
+        if (keyword != null && keyword.isEmpty()) {
+            keyword = null;
+        }
+
+        PageHelper.startPage(pageNum, pageSize);
+        Page<PluginCache> pages = pluginMapper.queryPage(keyword);
+        return Resp.success(PageWrapper.of(pages));
     }
 
     @Override

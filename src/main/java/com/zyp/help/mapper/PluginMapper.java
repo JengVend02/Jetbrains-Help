@@ -1,5 +1,6 @@
 package com.zyp.help.mapper;
 
+import com.github.pagehelper.Page;
 import com.zyp.help.context.common.UpdateTimeCache;
 import com.zyp.help.context.plugin.model.PluginCache;
 import org.apache.ibatis.annotations.Param;
@@ -15,6 +16,13 @@ public interface PluginMapper {
      * 查询全部插件
      */
     List<PluginCache> queryAll();
+
+    /**
+     * 分页查询插件（支持关键字模糊匹配插件名称、开发商名称、产品代码）
+     *
+     * @param keyword 搜索关键字，为空时查询全部
+     */
+    Page<PluginCache> queryPage(@Param("keyword") String keyword);
 
     /**
      * 查询插件总数

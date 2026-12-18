@@ -19,10 +19,36 @@
     </resultMap>
 
     <select id="queryAll" resultMap="pluginResultMap">
+        select plugin_id,
+               name,
+               product_code,
+               link,
+               pricing_model,
+               icon,
+               rating,
+               rating_object,
+               bayesian_rating,
+               vendor_id,
+               vendor_name,
+               vendor_is_verified
+        from jetbrains.plugin
+        order by sort_order, create_time
+    </select>
+
+    <select id="queryPage" resultMap="pluginResultMap">
         select plugin_id, name, product_code, link, pricing_model, icon, rating,
                rating_object, bayesian_rating, vendor_id, vendor_name, vendor_is_verified
         from jetbrains.plugin
-        order by sort_order asc, create_time asc
+        <where>
+            <if test="keyword != null and keyword != ''">
+                (
+                    position(lower(#{keyword,jdbcType=VARCHAR}) in lower(name)) &gt; 0
+                    or position(lower(#{keyword,jdbcType=VARCHAR}) in lower(coalesce(vendor_name, ''))) &gt; 0
+                    or position(lower(#{keyword,jdbcType=VARCHAR}) in lower(coalesce(product_code, ''))) &gt; 0
+                )
+            </if>
+        </where>
+        order by sort_order, create_time, plugin_id
     </select>
 
     <select id="count" resultType="int">

@@ -241,9 +241,16 @@ const ApiService = {
     return await this.get('/api/products')
   },
 
-  // 获取插件列表
-  async getPlugins() {
-    return await this.get('/api/plugins')
+  // 分页获取插件列表（支持关键字搜索）
+  async getPlugins(pageNumber = 1, pageSize = 12, keyword = '') {
+    const params = new URLSearchParams({
+      pageNumber,
+      pageSize
+    })
+    if (keyword && keyword.trim()) {
+      params.set('keyword', keyword.trim())
+    }
+    return await this.get(`/api/plugins?${params}`)
   },
 
   // 获取插件更新时间
@@ -283,6 +290,10 @@ const ApiService = {
   // 获取授权历史(指定用户)
   getLicenseHistoryConfigKey(pageNumber,pageSize) {
     const configKey = StorageService.getConfigKey();
+    // 未配置许可证信息时 configKey 为空，直接返回空结果，避免查询到全部记录
+    if (!configKey) {
+      return Promise.resolve({ success: false, value: null, msg: '未配置许可证信息' })
+    }
     const params = new URLSearchParams({
       configKey,
       pageNumber,
@@ -301,6 +312,10 @@ const ApiService = {
   // 删除授权历史
   async delLicenseHistoryAll() {
     const configKey = StorageService.getConfigKey();
+    // 未配置许可证信息时不执行，避免误删全部记录
+    if (!configKey) {
+      return
+    }
     const params = new URLSearchParams({
       configKey
     })
@@ -319,10 +334,15 @@ const StorageService = {
   saveConfig(licenseName, assigneeName) {
     localStorage.setItem('licenseName', licenseName)
     localStorage.setItem('assigneeName', assigneeName)
+    // 清理旧版本遗留的设备指纹标识
+    localStorage.removeItem('configKey')
   },
-  // 保存设备指纹作为 configKey
-  saveConfigKey(visitorId) {
-    localStorage.setItem('configKey', visitorId)
+  // 根据许可证名称与被许可人生成 configKey（格式：licenseName,assigneeName）
+  buildConfigKey(licenseName, assigneeName) {
+    if (!licenseName || !assigneeName) {
+      return ''
+    }
+    return `${licenseName},${assigneeName}`
   },
   // 获取配置
   getConfig() {
@@ -338,9 +358,10 @@ const StorageService = {
     return config.licenseName && config.assigneeName
   },
 
-  // 获取并检查原始key配置
+  // 获取并检查原始key配置（由许可证名称与被许可人拼接而成）
   getConfigKey() {
-    return localStorage.getItem('configKey') || ''
+    const config = this.getConfig()
+    return this.buildConfigKey(config.licenseName, config.assigneeName)
   },
 
   // 清除配置

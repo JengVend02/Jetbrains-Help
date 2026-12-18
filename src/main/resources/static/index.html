@@ -634,36 +634,36 @@
 
         <!-- 插件页面 -->
         <div v-else-if="currentPage === 'plugins'">
-          <div class="mb-8">
+          <div class="mb-8" ref="pluginListTop">
             <h2 class="text-3xl font-bold text-gray-900 mb-4">JetBrains 插件</h2>
             <!-- 更新时间展示 -->
-            <div class="flex items-left justify-left space-x-2">
+            <div class="flex items-left justify-left space-x-2 mb-4">
               <span>插件更新时间：<span class="font-medium text-purple-600">{{ lastPluginUpdateTime || '未加载' }}</span></span>
               <button @click="getPluginUpdateTime" class="p-1.5 text-purple-600 hover:text-purple-700 hover:bg-purple-50 rounded-lg transition-all" title="刷新更新时间">
                 <i class="fas fa-sync-alt"></i>
               </button>
             </div>
 
-            <!-- 搜索框 + 内置统计 -->
-            <div class="search-container max-w-md relative">
-              <i class="fas fa-search search-icon absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 transition-colors"></i>
-              <input
-                      v-model="searchQuery"
-                      type="text"
-                      placeholder="搜索插件..."
-                      class="search-input w-full px-8 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all shadow-sm"
-                      :class="{'border-purple-300': searchQuery.length > 0}" />
-              <div class="absolute right-3 top-1/2 transform -translate-y-1/2 flex items-center gap-2">
-                <span v-if="searchQuery.length > 0" class="px-3 py-1 rounded-full text-base font-extrabold bg-gradient-to-r from-purple-600 to-indigo-600 text-white whitespace-nowrap shadow-lg">
-                  <i class="fas fa-search mr-1 text-sm"></i>{{ filteredPlugins.length }}/{{ plugins.length }}
+            <!-- 搜索框（服务端搜索）+ 内置统计 -->
+            <div class="max-w-xl">
+              <div class="flex items-center bg-white border border-gray-300 rounded-lg shadow-sm focus-within:ring-2 focus-within:ring-purple-500 focus-within:border-transparent transition-all"
+                   :class="{'border-purple-300': pluginSearchQuery.length > 0}">
+                <i class="fas fa-search text-gray-400 ml-4 mr-2 flex-shrink-0 text-sm"></i>
+                <input
+                        v-model="pluginSearchQuery"
+                        type="text"
+                        placeholder="搜索插件名称、开发商、产品代码..."
+                        class="flex-1 min-w-0 py-3 pr-2 bg-transparent focus:outline-none text-gray-900" />
+                <span v-if="pluginSearchQuery.trim().length > 0" class="mx-2 px-3 py-1 rounded-full text-sm sm:text-base font-extrabold bg-gradient-to-r from-purple-600 to-indigo-600 text-white whitespace-nowrap shadow-lg">
+                  <i class="fas fa-search mr-1 text-xs"></i>{{ pluginPage.total }}/{{ pluginTotal }}
                 </span>
-                <span v-else class="px-3 py-1 rounded-full text-base font-extrabold bg-gradient-to-r from-purple-600 to-indigo-600 text-white whitespace-nowrap shadow-lg">
-                  <i class="fas fa-puzzle-piece mr-1 text-sm"></i>{{ plugins.length }} 个插件
+                <span v-else class="mx-2 px-3 py-1 rounded-full text-sm sm:text-base font-extrabold bg-gradient-to-r from-purple-600 to-indigo-600 text-white whitespace-nowrap shadow-lg">
+                  <i class="fas fa-puzzle-piece mr-1 text-xs"></i>{{ pluginPage.total }} 个插件
                 </span>
                 <button
-                        v-if="searchQuery.length > 0"
-                        @click="searchQuery = ''"
-                        class="text-gray-400 hover:text-gray-600 transition-colors"
+                        v-if="pluginSearchQuery.length > 0"
+                        @click="pluginSearchQuery = ''"
+                        class="mr-3 text-gray-400 hover:text-gray-600 transition-colors flex-shrink-0"
                         title="清除搜索">
                   <i class="fas fa-times-circle"></i>
                 </button>
@@ -671,18 +671,23 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <!-- 特殊产品：All Jetbrains's Product Or Plugin - 独占一行（仅在没有搜索时显示） -->
-            <div v-if="!searchQuery && filteredProducts.length > 0 && filteredProducts[0].productCode === ''" 
+          <div v-if="pluginLoading && pluginPage.list.length === 0" class="text-center py-16 text-gray-500 bg-white rounded-2xl shadow-md">
+            <i class="fas fa-spinner fa-spin text-purple-500 text-2xl mb-3"></i>
+            <p class="text-sm">插件加载中...</p>
+          </div>
+
+          <div v-else :class="['grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 transition-opacity duration-200', pluginLoading ? 'opacity-60 pointer-events-none' : '']">
+            <!-- 特殊产品：All Jetbrains's Product Or Plugin - 独占一行（仅在第一页且没有搜索时显示） -->
+            <div v-if="!pluginSearchQuery.trim() && pluginPageNum === 1 && specialProduct" 
                  class="col-span-full bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 rounded-2xl p-6 shadow-xl cursor-pointer transform hover:scale-[1.01] transition-all duration-300 border-2 border-pink-300">
               <div class="text-center">
                 <div class="w-16 h-16 mx-auto mb-4 rounded-xl overflow-hidden bg-white p-1.5 shadow-lg">
-                  <img :src="getIcon(filteredProducts[0])" :alt="filteredProducts[0].name" class="w-full h-full object-contain" @error="$event.target.src='/images/plugin.svg'" />
+                  <img :src="getIcon(specialProduct)" :alt="specialProduct.name" class="w-full h-full object-contain" @error="$event.target.src='/images/plugin.svg'" />
                 </div>
-                <h3 class="text-2xl font-bold text-white mb-2">{{ filteredProducts[0].name }}</h3>
-                <p class="text-pink-100 text-base mb-4">{{ filteredProducts[0].description }}</p>
+                <h3 class="text-2xl font-bold text-white mb-2">{{ specialProduct.name }}</h3>
+                <p class="text-pink-100 text-base mb-4">{{ specialProduct.description }}</p>
                 <div class="flex items-center justify-center gap-2">
-                  <button @click="selectProduct(filteredProducts[0])" class="bg-white text-pink-600 hover:bg-pink-50 py-2 px-6 rounded-lg font-semibold shadow-lg transition-all hover:shadow-xl transform hover:-translate-y-0.5">生成激活码</button>
+                  <button @click="selectProduct(specialProduct)" class="bg-white text-pink-600 hover:bg-pink-50 py-2 px-6 rounded-lg font-semibold shadow-lg transition-all hover:shadow-xl transform hover:-translate-y-0.5">生成激活码</button>
 
                   <p class="max-w-xs px-4 py-2.5 text-sm text-white bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 font-medium rounded-lg inline-flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg transform hover:-translate-y-0.5">
                     <a href="https://github.com/JengVend02/Jetbrains-Help/issues/new" target="_blank" rel="noopener noreferrer">
@@ -695,7 +700,7 @@
             </div>
 
             <!-- 插件列表 -->
-            <div v-for="plugin in filteredPlugins" :key="plugin.id" class="bg-white rounded-2xl p-6 shadow-lg card-hover cursor-pointer relative">
+            <div v-for="plugin in pluginPage.list" :key="plugin.id" class="bg-white rounded-2xl p-6 shadow-lg card-hover cursor-pointer relative">
               <!-- 左上角：评分 -->
               <div class="absolute top-3 left-3 flex items-center space-x-1 bg-yellow-50 px-2 py-1 rounded-lg border border-yellow-200">
                 <i class="fas fa-star text-yellow-500 text-xs"></i>
@@ -732,13 +737,56 @@
             </div>
           </div>
 
-          <div v-if="filteredPlugins.length === 0" class="text-center py-12 bg-white rounded-2xl shadow-md">
+          <!-- 分页控件 -->
+          <div v-if="pluginPage.total > 0" class="flex flex-col md:flex-row md:items-center justify-between gap-3 mt-6 bg-white rounded-xl px-4 py-3 shadow-md">
+            <div class="flex items-center gap-2 flex-wrap text-sm text-gray-500">
+              <button @click="prevPluginPage" :disabled="pluginPage.pageNum <= 1" class="px-3 py-1.5 rounded-lg border border-gray-300 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
+                <i class="fas fa-chevron-left mr-1"></i>上一页
+              </button>
+              <template v-for="(page, idx) in pluginPageItems" :key="idx">
+                <span v-if="page === '...'" class="px-1 text-gray-400 select-none">...</span>
+                <button v-else @click="goToPluginPage(page)"
+                        :class="['w-8 h-8 flex items-center justify-center rounded-lg text-xs font-medium transition-colors',
+                                 pluginPage.pageNum === page ? 'bg-purple-600 text-white shadow-sm' : 'border border-gray-200 text-gray-500 hover:bg-gray-100']">
+                  {{ page }}
+                </button>
+              </template>
+              <button @click="nextPluginPage" :disabled="pluginPage.pageNum >= pluginPage.pages" class="px-3 py-1.5 rounded-lg border border-gray-300 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
+                下一页<i class="fas fa-chevron-right ml-1"></i>
+              </button>
+            </div>
+            <div class="flex items-center gap-3 flex-wrap">
+              <label class="flex items-center gap-1.5 text-xs font-medium text-gray-600">
+                每页
+                <select v-model.number="pluginPageSize" @change="changePluginPageSize" class="px-2 py-1 border border-gray-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                  <option :value="12">12</option>
+                  <option :value="24">24</option>
+                  <option :value="48">48</option>
+                </select>
+                条
+              </label>
+              <span class="text-xs font-medium"><i class="fas fa-database mr-1 text-purple-400"></i>共 <span>{{ pluginPage.total }}</span> 条</span>
+              <span class="text-gray-300">/</span>
+              <span class="text-xs font-medium"><i class="fas fa-file-alt mr-1 text-purple-400"></i><span>{{ pluginPage.pageNum }}</span> / {{ pluginPage.pages }} 页</span>
+            </div>
+          </div>
+
+          <div v-if="!pluginLoading && pluginPage.list.length === 0" class="text-center py-12 bg-white rounded-2xl shadow-md mt-6">
             <i class="fas fa-search text-gray-300 text-4xl mb-4"></i>
-            <h3 class="text-lg font-medium text-gray-700 mb-2">没有找到匹配的插件</h3>
-            <p class="text-gray-500 mb-4">尝试使用其他关键词搜索</p>
-            <button @click="searchQuery = ''" class="px-4 py-2 bg-purple-100 text-purple-700 rounded-lg hover:bg-purple-200 transition-colors">
-              <i class="fas fa-sync-alt mr-2"></i>清除搜索
-            </button>
+            <template v-if="pluginSearchQuery.trim().length > 0">
+              <h3 class="text-lg font-medium text-gray-700 mb-2">没有找到匹配的插件</h3>
+              <p class="text-gray-500 mb-4">尝试使用其他关键词搜索</p>
+              <button @click="pluginSearchQuery = ''" class="px-4 py-2 bg-purple-100 text-purple-700 rounded-lg hover:bg-purple-200 transition-colors">
+                <i class="fas fa-sync-alt mr-2"></i>清除搜索
+              </button>
+            </template>
+            <template v-else>
+              <h3 class="text-lg font-medium text-gray-700 mb-2">暂无插件数据</h3>
+              <p class="text-gray-500 mb-4">请稍后刷新重试</p>
+              <button @click="loadPlugins" class="px-4 py-2 bg-purple-100 text-purple-700 rounded-lg hover:bg-purple-200 transition-colors">
+                <i class="fas fa-sync-alt mr-2"></i>刷新
+              </button>
+            </template>
           </div>
         </div>
 
@@ -1203,9 +1251,6 @@
     </div>
   </footer>
 </div>
-
-<!-- FingerprintJS -->
-<script src="https://cdn.jsdelivr.net/npm/@fingerprintjs/fingerprintjs@4/dist/fp.min.js"></script>
 
 <!-- 引入工具函数和应用逻辑 -->
 <script src="/js/utils.js"></script>

@@ -30,12 +30,18 @@ const App = {
       pageSize: 10,
       currentRecordTab: 'code', // 当前记录页面的 Tab: 'code' 或 'plugin'
       pluginUpdatePageNum: 1,
+      // 插件分页数据（服务端分页）
+      pluginPage: { list: [], total: 0, pageNum: 1, pageSize: 12, pages: 0 },
+      pluginPageNum: 1,
+      pluginPageSize: 12,
+      pluginTotal: 0,          // 无搜索关键字时的插件总数
+      pluginSearchQuery: '',   // 插件搜索关键字（服务端搜索）
+      pluginLoading: false,
+      pluginRequestSeq: 0,     // 请求序号，用于丢弃过期响应
       products: [],
-      plugins: [],
       pluginsUpdateTime: [],
       productsUpdateTime: [],
       filteredProducts: [],
-      filteredPlugins: [],
       lastPluginUpdateTime: "",
       lastProductUpdateTime: "",
       version: "",
@@ -79,6 +85,35 @@ const App = {
     // 插件更新时间总页数
     pluginUpdateTotalPages() {
       return Math.ceil(this.sortedPluginsUpdateTime.length / this.pageSize);
+    },
+
+    // 特殊产品：All Jetbrains's Product Or Plugin（productCode 为空）
+    specialProduct() {
+      return this.products.find(product => product.productCode === '') || null
+    },
+
+    // 插件分页页码按钮（页数较多时显示省略号）
+    pluginPageItems() {
+      const total = this.pluginPage.pages || 0
+      const current = this.pluginPage.pageNum || 1
+      if (total <= 7) {
+        return Array.from({ length: total }, (_, i) => i + 1)
+      }
+      let start = Math.max(2, current - 1)
+      let end = Math.min(total - 1, current + 1)
+      if (current <= 4) {
+        start = 2
+        end = 5
+      } else if (current >= total - 3) {
+        start = total - 4
+        end = total - 1
+      }
+      const items = [1]
+      if (start > 2) items.push('...')
+      for (let i = start; i <= end; i++) items.push(i)
+      if (end < total - 1) items.push('...')
+      items.push(total)
+      return items
     }
   },
 
@@ -87,19 +122,38 @@ const App = {
       this.filterItems(newQuery)
     },
 
-    currentPage() {
+    // 插件搜索关键字变化：防抖后从第一页重新查询
+    pluginSearchQuery() {
+      if (this.currentPage !== 'plugins') {
+        return
+      }
+      this.pluginPageNum = 1
+      if (this.debouncedLoadPlugins) {
+        this.debouncedLoadPlugins()
+      }
+    },
+
+    currentPage(newPage) {
       this.searchQuery = ''
       // 重置过滤结果
       this.filteredProducts = [...this.products]
-      this.filteredPlugins = [...this.plugins]
+      if (newPage === 'plugins') {
+        this.pluginPageNum = 1
+        this.loadPlugins()
+      } else if (this.pluginSearchQuery) {
+        // 离开插件页时清空搜索词（此时 currentPage 已变更，不会触发重复查询）
+        this.pluginSearchQuery = ''
+      }
       // 页面切换时滚动到顶部
       this.scrollToTop()
     }
   },
 
   mounted() {
-    // 初始化设备指纹
-    this.initFingerprint()
+    // 插件搜索防抖
+    this.debouncedLoadPlugins = Utils.debounce(() => {
+      this.loadPlugins()
+    }, 350)
     // 加载激活配置项
     this.loadConfig()
     // 加载产品列表
@@ -124,10 +178,6 @@ const App = {
     // 监听路由变化
     this.handleHashChange = () => {
       this.currentPage = Utils.getCurrentPage()
-      this.searchQuery = ''
-      // 重置过滤结果
-      this.filteredProducts = [...this.products]
-      this.filteredPlugins = [...this.plugins]
     }
 
     Utils.onHashChange(this.handleHashChange)
@@ -183,30 +233,6 @@ const App = {
       this.showPowerConfModal = false
     },
     
-    // 初始化 FingerprintJS 生成设备唯一标识
-    async initFingerprint() {
-      if (StorageService.getConfigKey()) {
-        return;
-      }
-      try {
-        const fp = await FingerprintJS.load();
-        const result = await fp.get();
-        const visitorId = result.visitorId;
-        StorageService.saveConfigKey(visitorId);
-      } catch (error) {
-        console.warn('FingerprintJS 初始化失败，使用 UUID 降级:', error);
-        StorageService.saveConfigKey(Utils.generateUUID());
-      }
-    },
-
-    // 等待唯一标识就绪
-    async ensureConfigKey() {
-      if (!StorageService.getConfigKey()) {
-        await this.initFingerprint();
-      }
-      return StorageService.getConfigKey();
-    },
-
     // 配置相关
     loadConfig() {
       const config = StorageService.getConfig()
@@ -232,6 +258,8 @@ const App = {
         StorageService.saveConfig(this.config.licenseName, this.config.assigneeName)
         this.showConfigModal = false
         Utils.showNotification('配置保存成功')
+        // configKey 由许可证名称与被许可人拼接而成，配置变化后重新加载授权历史
+        this.loadLicenseHistory()
       }else {
         // 可选：增加未通过校验时的提示
         Utils.showNotification('授权名称与被授权人不能为空', 'warning');
@@ -249,13 +277,76 @@ const App = {
       }
     },
 
+    // 分页加载插件（服务端分页 + 关键字搜索）
     async loadPlugins() {
+      const seq = ++this.pluginRequestSeq
+      this.pluginLoading = true
       try {
-        this.plugins = await ApiService.getPlugins()
-        this.filteredPlugins = [...this.plugins]
+        const res = await ApiService.getPlugins(this.pluginPageNum, this.pluginPageSize, this.pluginSearchQuery)
+        // 丢弃过期响应（如连续输入搜索词时先发后至的请求）
+        if (seq !== this.pluginRequestSeq) {
+          return
+        }
+        if (res && res.success && res.value) {
+          const page = res.value
+          // 页码越界（例如数据量减少）时回退到最后一页
+          if (page.total > 0 && page.pages > 0 && this.pluginPageNum > page.pages) {
+            this.pluginPageNum = page.pages
+            this.loadPlugins()
+            return
+          }
+          this.pluginPage = page
+          this.pluginPageNum = page.pageNum || this.pluginPageNum
+          this.pluginPageSize = page.pageSize || this.pluginPageSize
+          // 无搜索关键字时记录插件总数，用于展示 命中数/总数
+          if (!this.pluginSearchQuery.trim()) {
+            this.pluginTotal = page.total
+          }
+        } else {
+          this.pluginPage = { list: [], total: 0, pageNum: 1, pageSize: this.pluginPageSize, pages: 0 }
+          Utils.showNotification((res && res.msg) || '加载插件列表失败', 'error')
+        }
       } catch (error) {
-        console.error('加载插件列表失败:', error)
-        Utils.showNotification('加载插件列表失败', 'error')
+        if (seq === this.pluginRequestSeq) {
+          console.error('加载插件列表失败:', error)
+          Utils.showNotification('加载插件列表失败', 'error')
+        }
+      } finally {
+        if (seq === this.pluginRequestSeq) {
+          this.pluginLoading = false
+        }
+      }
+    },
+
+    // 插件分页跳转
+    goToPluginPage(page) {
+      const totalPages = this.pluginPage.pages || 0
+      if (page < 1 || page > totalPages || page === this.pluginPageNum) {
+        return
+      }
+      this.pluginPageNum = page
+      this.loadPlugins()
+      this.scrollToPluginListTop()
+    },
+    prevPluginPage() {
+      this.goToPluginPage(this.pluginPageNum - 1)
+    },
+    nextPluginPage() {
+      this.goToPluginPage(this.pluginPageNum + 1)
+    },
+    // 切换每页条数
+    changePluginPageSize() {
+      this.pluginPageNum = 1
+      this.loadPlugins()
+      this.scrollToPluginListTop()
+    },
+    // 滚动到插件列表顶部
+    scrollToPluginListTop() {
+      const el = this.$refs.pluginListTop
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      } else {
+        this.scrollToTop()
       }
     },
 
@@ -303,21 +394,16 @@ const App = {
       }
     },
 
-    // 搜索功能
+    // 搜索功能（产品页为本地过滤；插件页为服务端搜索，见 loadPlugins）
     filterItems(query) {
-      const searchTerm = query.toLowerCase().trim().replaceAll(' ','')
-
-      if (this.currentPage === 'products') {
-        this.filteredProducts = this.products.filter((product) =>
-          product.name.toLowerCase().replaceAll(' ','').includes(searchTerm) ||
-          (product.description && product.description.toLowerCase().replaceAll(' ','').includes(searchTerm))
-        )
-      } else if (this.currentPage === 'plugins') {
-        this.filteredPlugins = this.plugins.filter((plugin) =>
-          plugin.name.toLowerCase().replaceAll(' ','').includes(searchTerm) ||
-          (plugin.description && plugin.description.toLowerCase().replaceAll(' ','').includes(searchTerm))
-        )
+      if (this.currentPage !== 'products') {
+        return
       }
+      const searchTerm = query.toLowerCase().trim().replaceAll(' ', '')
+      this.filteredProducts = this.products.filter((product) =>
+        product.name.toLowerCase().replaceAll(' ', '').includes(searchTerm) ||
+        (product.description && product.description.toLowerCase().replaceAll(' ', '').includes(searchTerm))
+      )
     },
 
     // 选择产品/插件
@@ -346,9 +432,11 @@ const App = {
 
     // 生成激活码
     async generateLicense() {
-      const configKey = await this.ensureConfigKey();
+      // configKey 由许可证名称与被许可人拼接而成（licenseName,assigneeName）
+      const configKey = StorageService.buildConfigKey(this.config.licenseName, this.config.assigneeName)
       if (!configKey) {
-        Utils.showNotification('缺少唯一标识，请使用ctrl+F5强制刷新', 'error')
+        Utils.showNotification('请先配置许可证名称与被许可人', 'warning')
+        this.showConfigModal = true
         return
       }
 
@@ -394,8 +482,8 @@ const App = {
 
     // 加载历史记录（用于记录页面）
     async loadLicenseHistory() {
-      await this.getLicenseHistoryConfigKey();
       this.currentPageNum = 1; // 重置到第一页
+      await this.getLicenseHistoryConfigKey();
     },
     async getLicenseHistoryConfigKey(){
       try {
