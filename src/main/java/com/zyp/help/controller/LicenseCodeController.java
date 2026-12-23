@@ -91,8 +91,6 @@ public class LicenseCodeController {
         body.setUserCount(userCount);
         body.setActivationProduct(activationProduct);
         LicenseContextHolder.generateLicense(body);
-
-        licenseCodeService.insert(body);
-        return Resp.success(body);
+        return licenseCodeService.insert(body);
     }
 }
