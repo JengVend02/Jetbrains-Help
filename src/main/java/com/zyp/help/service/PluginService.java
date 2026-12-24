@@ -2,6 +2,7 @@ package com.zyp.help.service;
 
 import com.zyp.help.context.common.UpdateTimeCache;
 import com.zyp.help.context.plugin.model.PluginCache;
+import com.zyp.help.request.PagedQueryRequest;
 import com.zyp.help.request.plugin.PluginQueryReq;
 import com.zyp.help.response.PageWrapper;
 import com.zyp.help.response.Resp;
@@ -27,6 +28,11 @@ public interface PluginService {
      * 查询插件更新时间记录（直接查询数据库）
      */
     List<UpdateTimeCache> listUpdateTime();
+
+    /**
+     * 分页查询插件更新时间记录（按更新时间倒序）
+     */
+    Resp<PageWrapper<UpdateTimeCache>> queryUpdateTimePage(PagedQueryRequest req);
 
     /**
      * 保存新增插件及更新时间记录

@@ -253,9 +253,13 @@ const ApiService = {
     return await this.get(`/api/plugins?${params}`)
   },
 
-  // 获取插件更新时间
-  async getPluginUpdateTime() {
-    return await this.get('/api/plugins/lastUpdateTime')
+  // 分页获取插件更新时间记录（服务端分页）
+  async getPluginUpdateTimePage(pageNumber = 1, pageSize = 10) {
+    const params = new URLSearchParams({
+      pageNumber,
+      pageSize
+    })
+    return await this.get(`/api/plugins/lastUpdateTime/page?${params}`)
   },
 
   // 获取产品更新时间

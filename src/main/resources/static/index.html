@@ -913,7 +913,7 @@
             <div class="flex items-center gap-3 flex-wrap">
               <label class="flex items-center gap-1.5 text-xs font-medium text-gray-600">
                 每页
-                <select v-model.number="pluginPageSize" @change="changePluginPageSize" class="px-2 py-1 border border-gray-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                <select v-model.number="pluginPage.pageSize" @change="changePluginPageSize" class="px-2 py-1 border border-gray-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-purple-500 focus:border-transparent">
                   <option :value="12">12</option>
                   <option :value="24">24</option>
                   <option :value="48">48</option>
@@ -933,7 +933,7 @@
 
           <div v-else :class="['grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 transition-opacity duration-200', pluginLoading ? 'opacity-60 pointer-events-none' : '']">
             <!-- 特殊产品：All Jetbrains's Product Or Plugin - 独占一行（仅在第一页且没有搜索时显示） -->
-            <div v-if="!pluginResultKeyword && pluginPageNum === 1 && specialProduct" 
+            <div v-if="!pluginResultKeyword && pluginPage.pageNum === 1 && specialProduct"
                  class="col-span-full bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 rounded-2xl p-6 shadow-xl transform hover:scale-[1.01] transition-all duration-300 border-2 border-pink-300">
               <div class="text-center">
                 <div class="w-16 h-16 mx-auto mb-4 rounded-xl overflow-hidden bg-white p-1.5 shadow-lg">
@@ -1059,29 +1059,33 @@
 
               <div v-else>
                 <!-- 分页控件 -->
-                <div class="flex items-center justify-between mb-4 bg-gray-50 rounded-xl px-4 h-11 flex-shrink-0">
-                  <div class="flex items-center gap-3 text-sm text-gray-500">
-                    <button @click="prevPage" :disabled="currentPageNum === 1" class="px-3 py-1 rounded-lg border border-gray-300 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4 bg-gray-50 rounded-xl px-4 py-2 flex-shrink-0">
+                  <div class="flex items-center gap-2 flex-wrap text-sm text-gray-500">
+                    <button @click="prevPage" :disabled="licenseHistoryConfigKey.pageNum <= 1" class="px-3 py-1 rounded-lg border border-gray-300 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
                       <i class="fas fa-chevron-left"></i>上一页
                     </button>
-                    <button v-for="page in licenseHistoryConfigKey.pages" :key="page" @click="goToPage(page)"
-                            :class="['w-7 h-7 flex items-center justify-center rounded-lg text-xs font-medium transition-colors',
-                                   currentPageNum === page ? 'bg-purple-600 text-white shadow-sm' : 'border border-gray-200 text-gray-500 hover:bg-gray-100']">
-                      {{ page }}
-                    </button>
-                    <button @click="nextPage" :disabled="currentPageNum === licenseHistoryConfigKey.pages" class="px-3 py-1 rounded-lg border border-gray-300 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
+                    <template v-for="(page, idx) in licenseHistoryPageItems" :key="idx">
+                      <span v-if="page === '...'" class="hidden md:inline px-1 text-gray-400 select-none">...</span>
+                      <button v-else @click="goToPage(page)"
+                              :class="['hidden md:flex w-7 h-7 items-center justify-center rounded-lg text-xs font-medium transition-colors',
+                                     licenseHistoryConfigKey.pageNum === page ? 'bg-purple-600 text-white shadow-sm' : 'border border-gray-200 text-gray-500 hover:bg-gray-100']">
+                        {{ page }}
+                      </button>
+                    </template>
+                    <span class="md:hidden px-1 text-xs font-semibold text-gray-600 whitespace-nowrap">{{ licenseHistoryConfigKey.pageNum }} / {{ licenseHistoryConfigKey.pages }}</span>
+                    <button @click="nextPage" :disabled="licenseHistoryConfigKey.pageNum >= licenseHistoryConfigKey.pages" class="px-3 py-1 rounded-lg border border-gray-300 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
                       下一页<i class="fas fa-chevron-right"></i>
                     </button>
                   </div>
-                  <div class="flex items-center gap-2">
+                  <div class="flex items-center gap-2 flex-wrap">
                     <button @click="clearAllLicenseRecords" class="px-3 py-1.5 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-colors text-xs font-medium">
                       <i class="fas fa-trash-alt mr-1"></i>清空记录
                     </button>
                     <span class="text-xs font-medium"><i class="fas fa-database mr-1 text-purple-400"></i>共 <span>{{ licenseHistoryConfigKey.total }}</span> 条</span>
                     <span class="text-gray-300">/</span>
-                    <span class="text-xs font-medium"><i class="fas fa-file-alt mr-1 text-purple-400"></i><span>{{ currentPageNum }}</span> / {{ licenseHistoryConfigKey.pages }} 页</span>
+                    <span class="text-xs font-medium"><i class="fas fa-file-alt mr-1 text-purple-400"></i><span>{{ licenseHistoryConfigKey.pageNum }}</span> / {{ licenseHistoryConfigKey.pages }} 页</span>
                     <span class="text-gray-300">/</span>
-                    <span class="text-xs font-medium">每页 <span>{{ pageSize }}</span> 条</span>
+                    <span class="text-xs font-medium">每页 <span>{{ licenseHistoryConfigKey.pageSize }}</span> 条</span>
                   </div>
                 </div>
 
@@ -1100,8 +1104,8 @@
                     </tr>
                     </thead>
                     <tbody class="bg-white divide-y divide-gray-200">
-                    <tr v-for="(record, index) in licenseHistoryConfigKey.list" :key="index" class="hover:bg-gray-50 transition-colors">
-                      <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">#{{ (currentPageNum - 1) * pageSize + index + 1 }}</td>
+                    <tr v-for="(record, index) in licenseHistoryConfigKey.list" :key="record.codeId || `${licenseHistoryConfigKey.pageNum}-${index}`" class="hover:bg-gray-50 transition-colors">
+                      <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">#{{ (licenseHistoryConfigKey.pageNum - 1) * licenseHistoryConfigKey.pageSize + index + 1 }}</td>
                       <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-600">{{ record.generationTime }}</td>
                       <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{{ record.licenseName }}</td>
                       <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{{ record.assigneeName }}</td>
@@ -1178,7 +1182,12 @@
 
             <!-- 插件更新时间历史 Tab -->
             <div v-show="currentRecordTab === 'plugin'" class="p-6 md:p-8">
-              <div v-if="!pluginsUpdateTime || pluginsUpdateTime.length === 0" class="text-center py-12">
+              <div v-if="pluginUpdateLoading && pluginUpdatePage.total === 0" class="text-center py-12">
+                <i class="fas fa-spinner loading text-purple-500 text-4xl mb-4"></i>
+                <p class="text-gray-500">正在加载插件更新时间记录...</p>
+              </div>
+
+              <div v-else-if="pluginUpdatePage.total === 0" class="text-center py-12">
                 <i class="fas fa-clock text-gray-300 text-5xl mb-4"></i>
                 <h3 class="text-lg font-medium text-gray-700 mb-2">暂无插件更新时间记录</h3>
                 <p class="text-gray-500 mb-6">插件更新后，记录将显示在这里</p>
@@ -1189,30 +1198,34 @@
 
               <div v-else>
                 <!-- 分页控件 -->
-                <div class="flex items-center justify-between mb-4 bg-gray-50 rounded-xl px-4 h-11 flex-shrink-0">
-                  <div class="flex items-center gap-3 text-sm text-gray-500">
-                    <button @click="prevPluginUpdatePage" :disabled="pluginUpdatePageNum === 1" class="px-3 py-1 rounded-lg border border-gray-300 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4 bg-gray-50 rounded-xl px-4 py-2 flex-shrink-0">
+                  <div class="flex items-center gap-2 flex-wrap text-sm text-gray-500">
+                    <button @click="prevPluginUpdatePage" :disabled="pluginUpdateLoading || pluginUpdatePage.pageNum <= 1" class="px-3 py-1 rounded-lg border border-gray-300 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
                       <i class="fas fa-chevron-left mr-1"></i>上一页
                     </button>
-                    <button v-for="page in pluginUpdateTotalPages" :key="page" @click="goToPluginUpdatePage(page)"
-                            :class="['w-7 h-7 flex items-center justify-center rounded-lg text-xs font-medium transition-colors',
-                                   pluginUpdatePageNum === page ? 'bg-purple-600 text-white shadow-sm' : 'border border-gray-200 text-gray-500 hover:bg-gray-100']">
-                      {{ page }}
-                    </button>
-                    <button @click="nextPluginUpdatePage" :disabled="pluginUpdatePageNum === pluginUpdateTotalPages" class="px-3 py-1 rounded-lg border border-gray-300 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
+                    <template v-for="(page, idx) in pluginUpdatePageItems" :key="idx">
+                      <span v-if="page === '...'" class="hidden md:inline px-1 text-gray-400 select-none">...</span>
+                      <button v-else @click="goToPluginUpdatePage(page)" :disabled="pluginUpdateLoading"
+                              :class="['hidden md:flex w-7 h-7 items-center justify-center rounded-lg text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed',
+                                     pluginUpdatePage.pageNum === page ? 'bg-purple-600 text-white shadow-sm' : 'border border-gray-200 text-gray-500 hover:bg-gray-100']">
+                        {{ page }}
+                      </button>
+                    </template>
+                    <span class="md:hidden px-1 text-xs font-semibold text-gray-600 whitespace-nowrap">{{ pluginUpdatePage.pageNum }} / {{ pluginUpdatePage.pages }}</span>
+                    <button @click="nextPluginUpdatePage" :disabled="pluginUpdateLoading || pluginUpdatePage.pageNum >= pluginUpdatePage.pages" class="px-3 py-1 rounded-lg border border-gray-300 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
                       下一页<i class="fas fa-chevron-right ml-1"></i>
                     </button>
                   </div>
                   <div class="flex items-center gap-2">
-                    <span class="text-xs font-medium"><i class="fas fa-database mr-1 text-purple-400"></i>共 <span>{{ sortedPluginsUpdateTime.length }}</span> 条</span>
+                    <span class="text-xs font-medium"><i class="fas fa-database mr-1 text-purple-400"></i>共 <span>{{ pluginUpdatePage.total }}</span> 条</span>
                     <span class="text-gray-300">/</span>
-                    <span class="text-xs font-medium"><i class="fas fa-file-alt mr-1 text-purple-400"></i><span>{{ pluginUpdatePageNum }}</span> / {{ pluginUpdateTotalPages }} 页</span>
+                    <span class="text-xs font-medium"><i class="fas fa-file-alt mr-1 text-purple-400"></i><span>{{ pluginUpdatePage.pageNum }}</span> / {{ pluginUpdatePage.pages }} 页</span>
                     <span class="text-gray-300">/</span>
-                    <span class="text-xs font-medium">每页 <span>{{ pageSize }}</span> 条</span>
+                    <span class="text-xs font-medium">每页 <span>{{ pluginUpdatePage.pageSize }}</span> 条</span>
                   </div>
                 </div>
 
-                <div class="overflow-x-auto">
+                <div class="overflow-x-auto transition-opacity" :class="{ 'opacity-60': pluginUpdateLoading }">
                   <table class="min-w-full divide-y divide-gray-200">
                     <thead class="bg-gray-50">
                     <tr>
@@ -1224,8 +1237,8 @@
                     </tr>
                     </thead>
                     <tbody class="bg-white divide-y divide-gray-200">
-                    <tr v-for="(record, index) in paginatedPluginsUpdateTime" :key="index" class="hover:bg-gray-50 transition-colors">
-                      <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">#{{ (pluginUpdatePageNum - 1) * pageSize + index + 1 }}</td>
+                    <tr v-for="(record, index) in pluginUpdatePage.list" :key="`${pluginUpdatePage.pageNum}-${index}`" class="hover:bg-gray-50 transition-colors">
+                      <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">#{{ (pluginUpdatePage.pageNum - 1) * pluginUpdatePage.pageSize + index + 1 }}</td>
                       <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
                         <span class="px-2 py-1 text-xs bg-blue-100 text-blue-700 rounded-full">{{ record.oldNum }}</span>
                       </td>

@@ -5,6 +5,7 @@ import com.zyp.help.context.license.model.GenerateLicenseBody;
 import com.zyp.help.context.plugin.model.PluginCache;
 import com.zyp.help.context.common.UpdateTimeCache;
 import com.zyp.help.context.product.model.ProductCache;
+import com.zyp.help.request.PagedQueryRequest;
 import com.zyp.help.request.licenseCode.CodeHistoryReq;
 import com.zyp.help.request.licenseCode.DelCodeHistoryReq;
 import com.zyp.help.request.plugin.PluginQueryReq;
@@ -81,6 +82,14 @@ public class DataController {
     @GetMapping("/plugins/lastUpdateTime")
     public List<UpdateTimeCache> getPluginLastUpdateTime() {
         return pluginService.listUpdateTime();
+    }
+
+    /**
+     * 分页获取插件更新时间记录（按更新时间倒序）
+     */
+    @GetMapping("/plugins/lastUpdateTime/page")
+    public Resp<PageWrapper<UpdateTimeCache>> getPluginLastUpdateTimePage(PagedQueryRequest req) {
+        return pluginService.queryUpdateTimePage(req);
     }
 
     @GetMapping("/products/lastUpdateTime")

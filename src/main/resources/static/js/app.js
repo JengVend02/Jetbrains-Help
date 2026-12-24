@@ -24,17 +24,16 @@ const App = {
       },
       licenseTypes: Object.values(Utils.LicenseType),
       selectedItem: null,
-      licenseHistoryConfigKey: {},
+      licenseHistoryConfigKey: { list: [], total: 0, pageNum: 1, pageSize: 10, pages: 0 },
       generatedLicense: '',
-      currentPageNum: 1,
-      pageSize: 10,
       currentRecordTab: 'code', // 当前记录页面的 Tab: 'code' 或 'plugin'
-      pluginUpdatePageNum: 1,
+      // 插件更新时间记录分页数据（服务端分页）
+      pluginUpdatePage: { list: [], total: 0, pageNum: 1, pageSize: 10, pages: 0 },
+      pluginUpdateLoading: false,
+      pluginUpdateRequestSeq: 0, // 请求序号，用于丢弃过期响应
       // 插件分页数据（服务端分页）
       pluginPage: { list: [], total: 0, pageNum: 1, pageSize: 12, pages: 0 },
-      pluginPageNum: 1,
-      pluginPageSize: 12,
-      pluginTotal: 0,          // 无搜索关键字时的插件总数
+      pluginTotal: 0,          // 插件总数
       pluginSearchQuery: '',   // 插件搜索输入框内容（输入时不自动查询，点击搜索按钮/回车后生效）
       pluginKeyword: '',       // 已生效的插件搜索关键字（实际参与查询）
       pluginResultKeyword: '', // 当前列表结果对应的关键字（徽标/空态/特殊卡片以此为准，避免请求期间闪烁）
@@ -70,25 +69,6 @@ const App = {
       return `${window.location.origin}/${uuid}`
     },
 
-    // 插件更新时间倒序排序
-    sortedPluginsUpdateTime() {
-      return [...this.pluginsUpdateTime].sort((a, b) => {
-        return new Date(b.updateTime) - new Date(a.updateTime);
-      });
-    },
-
-    // 插件更新时间分页
-    paginatedPluginsUpdateTime() {
-      const start = (this.pluginUpdatePageNum - 1) * this.pageSize;
-      const end = start + this.pageSize;
-      return this.sortedPluginsUpdateTime.slice(start, end);
-    },
-
-    // 插件更新时间总页数
-    pluginUpdateTotalPages() {
-      return Math.ceil(this.sortedPluginsUpdateTime.length / this.pageSize);
-    },
-
     // 特殊产品：All Jetbrains's Product Or Plugin（productCode 为空）
     specialProduct() {
       return this.products.find(product => product.productCode === '') || null
@@ -96,26 +76,17 @@ const App = {
 
     // 插件分页页码按钮（页数较多时显示省略号）
     pluginPageItems() {
-      const total = this.pluginPage.pages || 0
-      const current = this.pluginPage.pageNum || 1
-      if (total <= 7) {
-        return Array.from({ length: total }, (_, i) => i + 1)
-      }
-      let start = Math.max(2, current - 1)
-      let end = Math.min(total - 1, current + 1)
-      if (current <= 4) {
-        start = 2
-        end = 5
-      } else if (current >= total - 3) {
-        start = total - 4
-        end = total - 1
-      }
-      const items = [1]
-      if (start > 2) items.push('...')
-      for (let i = start; i <= end; i++) items.push(i)
-      if (end < total - 1) items.push('...')
-      items.push(total)
-      return items
+      return this.buildPageItems(this.pluginPage.pageNum || 1, this.pluginPage.pages || 0)
+    },
+
+    // 插件更新时间记录分页页码按钮（页数较多时显示省略号）
+    pluginUpdatePageItems() {
+      return this.buildPageItems(this.pluginUpdatePage.pageNum || 1, this.pluginUpdatePage.pages || 0)
+    },
+
+    // 激活码历史记录分页页码按钮（页数较多时显示省略号）
+    licenseHistoryPageItems() {
+      return this.buildPageItems(this.licenseHistoryConfigKey.pageNum || 1, this.licenseHistoryConfigKey.pages || 0)
     }
   },
 
@@ -129,16 +100,24 @@ const App = {
       // 重置过滤结果
       this.filteredProducts = [...this.products]
       if (newPage === 'plugins') {
-        this.pluginPageNum = 1
-        this.loadPlugins()
+        this.loadPlugins(1)
       } else {
         // 离开插件页时清空搜索条件，返回时展示全量列表
         this.pluginSearchQuery = ''
         this.pluginKeyword = ''
         this.pluginResultKeyword = ''
       }
+      if (newPage === 'records' && this.currentRecordTab === 'plugin') {
+        this.loadPluginUpdateTimePage(1)
+      }
       // 页面切换时滚动到顶部
       this.scrollToTop()
+    },
+
+    currentRecordTab(newTab) {
+      if (newTab === 'plugin') {
+        this.loadPluginUpdateTimePage()
+      }
     }
   },
 
@@ -151,8 +130,8 @@ const App = {
     this.loadPlugins()
     // 加载产品更新时间
     this.loadProductUpdateTime()
-    // 加载插件更新时间
-    this.loadPluginUpdateTime()
+    // 加载插件更新时间分页记录（用于记录页）
+    this.loadPluginUpdateTimePage()
     // 加载支持的最高激活版本
     this.loadCommonVersion()
     // 加载授权历史
@@ -267,12 +246,12 @@ const App = {
     },
 
     // 分页加载插件（服务端分页 + 关键字搜索）
-    async loadPlugins() {
+    async loadPlugins(pageNum = this.pluginPage.pageNum, pageSize = this.pluginPage.pageSize) {
       const seq = ++this.pluginRequestSeq
       const keyword = this.pluginKeyword
       this.pluginLoading = true
       try {
-        const res = await ApiService.getPlugins(this.pluginPageNum, this.pluginPageSize, keyword)
+        const res = await ApiService.getPlugins(pageNum, pageSize, keyword)
         // 丢弃过期响应（如连续输入搜索词时先发后至的请求）
         if (seq !== this.pluginRequestSeq) {
           return
@@ -280,21 +259,18 @@ const App = {
         if (res && res.success && res.value) {
           const page = res.value
           // 页码越界（例如数据量减少）时回退到最后一页
-          if (page.total > 0 && page.pages > 0 && this.pluginPageNum > page.pages) {
-            this.pluginPageNum = page.pages
-            this.loadPlugins()
+          if (page.total > 0 && page.pages > 0 && pageNum > page.pages) {
+            await this.loadPlugins(page.pages, pageSize)
             return
           }
-          this.pluginPage = page
-          this.pluginPageNum = page.pageNum || this.pluginPageNum
-          this.pluginPageSize = page.pageSize || this.pluginPageSize
-          this.pluginResultKeyword = keyword
-          // 无搜索关键字时记录插件总数，用于展示 命中数/总数
-          if (!keyword) {
-            this.pluginTotal = page.total
+          this.pluginPage = {
+            ...page,
+            pageNum: page.pageNum || pageNum,
+            pageSize: page.pageSize || pageSize
           }
+          this.pluginResultKeyword = keyword
         } else {
-          this.pluginPage = { list: [], total: 0, pageNum: 1, pageSize: this.pluginPageSize, pages: 0 }
+          this.pluginPage = { list: [], total: 0, pageNum: 1, pageSize, pages: 0 }
           this.pluginResultKeyword = keyword
           Utils.showNotification((res && res.msg) || '加载插件列表失败', 'error')
         }
@@ -313,8 +289,7 @@ const App = {
     // 点击搜索按钮 / 输入框回车：以当前输入内容从第一页查询
     searchPlugins() {
       this.pluginKeyword = this.pluginSearchQuery.trim()
-      this.pluginPageNum = 1
-      this.loadPlugins()
+      this.loadPlugins(1)
       this.scrollToPluginListTop()
     },
     // 清除搜索条件并恢复全量列表
@@ -324,31 +299,28 @@ const App = {
         return
       }
       this.pluginKeyword = ''
-      this.pluginPageNum = 1
-      this.loadPlugins()
+      this.loadPlugins(1)
       this.scrollToPluginListTop()
     },
 
     // 插件分页跳转
     goToPluginPage(page) {
       const totalPages = this.pluginPage.pages || 0
-      if (page < 1 || page > totalPages || page === this.pluginPageNum) {
+      if (page < 1 || page > totalPages || page === this.pluginPage.pageNum) {
         return
       }
-      this.pluginPageNum = page
-      this.loadPlugins()
+      this.loadPlugins(page)
       this.scrollToPluginListTop()
     },
     prevPluginPage() {
-      this.goToPluginPage(this.pluginPageNum - 1)
+      this.goToPluginPage(this.pluginPage.pageNum - 1)
     },
     nextPluginPage() {
-      this.goToPluginPage(this.pluginPageNum + 1)
+      this.goToPluginPage(this.pluginPage.pageNum + 1)
     },
     // 切换每页条数
     changePluginPageSize() {
-      this.pluginPageNum = 1
-      this.loadPlugins()
+      this.loadPlugins(1)
       this.scrollToPluginListTop()
     },
     // 滚动到插件列表顶部
@@ -361,22 +333,49 @@ const App = {
       }
     },
 
-    async loadPluginUpdateTime() {
-      try {
-        this.pluginsUpdateTime = await ApiService.getPluginUpdateTime()
-        // 获取数组最后一个元素的更新时间
-        if (this.pluginsUpdateTime && this.pluginsUpdateTime.length > 0) {
-          const lastItem = this.pluginsUpdateTime[this.pluginsUpdateTime.length - 1]
-          this.lastPluginUpdateTime = lastItem.updateTime || ''
-        }
-      } catch (error) {
-        console.error('加载插件更新时间失败:', error)
-      }
+    async getPluginUpdateTime() {
+      await this.loadPluginUpdateTimePage(1)
+      Utils.showNotification('更新时间已刷新', 'success')
     },
 
-    async getPluginUpdateTime() {
-      await this.loadPluginUpdateTime()
-      Utils.showNotification('更新时间已刷新', 'success')
+    // 分页加载插件更新时间记录（服务端分页）
+    async loadPluginUpdateTimePage(pageNum = this.pluginUpdatePage.pageNum, pageSize = this.pluginUpdatePage.pageSize) {
+      const seq = ++this.pluginUpdateRequestSeq
+      this.pluginUpdateLoading = true
+      try {
+        const res = await ApiService.getPluginUpdateTimePage(pageNum, pageSize)
+        if (seq !== this.pluginUpdateRequestSeq) {
+          return
+        }
+        if (res && res.success && res.value) {
+          const page = res.value
+          if (page.total > 0 && page.pages > 0 && pageNum > page.pages) {
+            await this.loadPluginUpdateTimePage(page.pages, pageSize)
+            return
+          }
+          this.pluginUpdatePage = {
+            ...page,
+            pageNum: page.pageNum || pageNum,
+            pageSize: page.pageSize || pageSize
+          }
+          if (this.pluginUpdatePage.pageNum === 1 && this.pluginUpdatePage.list && this.pluginUpdatePage.list.length > 0) {
+            this.lastPluginUpdateTime = this.pluginUpdatePage.list[0].updateTime || ''
+            this.pluginTotal  = this.pluginUpdatePage.list[0].newNum
+          }
+        } else {
+          this.pluginUpdatePage = { list: [], total: 0, pageNum: 1, pageSize, pages: 0 }
+          Utils.showNotification((res && res.msg) || '加载插件更新时间记录失败', 'error')
+        }
+      } catch (error) {
+        if (seq === this.pluginUpdateRequestSeq) {
+          console.error('加载插件更新时间记录失败:', error)
+          Utils.showNotification('加载插件更新时间记录失败', 'error')
+        }
+      } finally {
+        if (seq === this.pluginUpdateRequestSeq) {
+          this.pluginUpdateLoading = false
+        }
+      }
     },
 
     async loadProductUpdateTime() {
@@ -493,60 +492,82 @@ const App = {
 
     // 加载历史记录（用于记录页面）
     async loadLicenseHistory() {
-      this.currentPageNum = 1; // 重置到第一页
-      await this.getLicenseHistoryConfigKey();
+      await this.getLicenseHistoryConfigKey(1);
     },
-    async getLicenseHistoryConfigKey(){
+    async getLicenseHistoryConfigKey(pageNum = this.licenseHistoryConfigKey.pageNum, pageSize = this.licenseHistoryConfigKey.pageSize) {
       try {
-        // 1. 必须加 await 等待异步网络请求返回结果
-        const res = await ApiService.getLicenseHistoryConfigKey(this.currentPageNum,this.pageSize);
-        if (res.success) {
-          this.licenseHistoryConfigKey = res.value;
+        const res = await ApiService.getLicenseHistoryConfigKey(pageNum, pageSize);
+        if (res && res.success && res.value) {
+          const page = res.value;
+          if (page.total > 0 && page.pages > 0 && pageNum > page.pages) {
+            await this.getLicenseHistoryConfigKey(page.pages, pageSize);
+            return;
+          }
+          this.licenseHistoryConfigKey = {
+            ...page,
+            pageNum: page.pageNum || pageNum,
+            pageSize: page.pageSize || pageSize
+          };
         } else {
-          this.licenseHistoryConfigKey = {};
+          this.licenseHistoryConfigKey = { list: [], total: 0, pageNum: 1, pageSize, pages: 0 };
         }
       } catch (error) {
         console.error('加载历史记录失败:', error);
-        this.licenseHistoryConfigKey = {};
+        this.licenseHistoryConfigKey = { list: [], total: 0, pageNum: 1, pageSize, pages: 0 };
       }
     },
     // 跳转到指定页
     goToPage(page) {
-      if (page >= 1 && page <= this.licenseHistoryConfigKey.pages) {
-        this.currentPageNum = page;
+      const totalPages = this.licenseHistoryConfigKey.pages || 0;
+      if (page < 1 || page > totalPages || page === this.licenseHistoryConfigKey.pageNum) {
+        return;
       }
-      this.getLicenseHistoryConfigKey();
+      this.getLicenseHistoryConfigKey(page);
     },
     // 上一页
     prevPage() {
-      if (this.currentPageNum > 1) {
-        this.currentPageNum--;
-      }
-      this.getLicenseHistoryConfigKey();
+      this.goToPage(this.licenseHistoryConfigKey.pageNum - 1);
     },
     // 下一页
     nextPage() {
-      if (this.currentPageNum < this.licenseHistoryConfigKey.pages) {
-        this.currentPageNum++;
-      }
-      this.getLicenseHistoryConfigKey();
+      this.goToPage(this.licenseHistoryConfigKey.pageNum + 1);
     },
 
-    // 插件更新时间分页
+    // 插件更新时间分页（服务端分页）
     goToPluginUpdatePage(page) {
-      if (page >= 1 && page <= this.pluginUpdateTotalPages) {
-        this.pluginUpdatePageNum = page;
+      const totalPages = this.pluginUpdatePage.pages || 0
+      if (page < 1 || page > totalPages || page === this.pluginUpdatePage.pageNum) {
+        return
       }
+      this.loadPluginUpdateTimePage(page)
     },
     prevPluginUpdatePage() {
-      if (this.pluginUpdatePageNum > 1) {
-        this.pluginUpdatePageNum--;
-      }
+      this.goToPluginUpdatePage(this.pluginUpdatePage.pageNum - 1)
     },
     nextPluginUpdatePage() {
-      if (this.pluginUpdatePageNum < this.pluginUpdateTotalPages) {
-        this.pluginUpdatePageNum++;
+      this.goToPluginUpdatePage(this.pluginUpdatePage.pageNum + 1)
+    },
+
+    // 生成带省略号的分页页码数组
+    buildPageItems(current, total) {
+      if (total <= 7) {
+        return Array.from({ length: total }, (_, i) => i + 1)
       }
+      let start = Math.max(2, current - 1)
+      let end = Math.min(total - 1, current + 1)
+      if (current <= 4) {
+        start = 2
+        end = 5
+      } else if (current >= total - 3) {
+        start = total - 4
+        end = total - 1
+      }
+      const items = [1]
+      if (start > 2) items.push('...')
+      for (let i = start; i <= end; i++) items.push(i)
+      if (end < total - 1) items.push('...')
+      items.push(total)
+      return items
     },
 
     // 工具方法
@@ -616,12 +637,13 @@ const App = {
         await this.delLicenseHistory(codeId);
 
         // 如果当前页仅有一条数据，删除成功后跳转到上一页
-        if (this.licenseHistoryConfigKey.total === 1 && this.currentPageNum > 1) {
-          this.currentPageNum--;
-        }
+        const currentList = this.licenseHistoryConfigKey.list || [];
+        const targetPage = currentList.length <= 1 && this.licenseHistoryConfigKey.pageNum > 1
+          ? this.licenseHistoryConfigKey.pageNum - 1
+          : this.licenseHistoryConfigKey.pageNum;
 
         // ✅ 删除成功后刷新数据
-        await this.getLicenseHistoryConfigKey();
+        await this.getLicenseHistoryConfigKey(targetPage);
 
         Utils.showNotification('删除成功');
       } catch (error) {
@@ -634,8 +656,13 @@ const App = {
       if (confirm('确定要清空所有激活码记录吗？此操作不可恢复。')) {
         // 删除缓存中的记录
         ApiService.delLicenseHistoryAll();
-        this.licenseHistoryConfigKey = {};
-        this.currentPageNum = 1;
+        this.licenseHistoryConfigKey = {
+          list: [],
+          total: 0,
+          pageNum: 1,
+          pageSize: this.licenseHistoryConfigKey.pageSize,
+          pages: 0
+        };
         Utils.showNotification('已清空所有记录');
       }
     },

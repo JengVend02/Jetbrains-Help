@@ -53,6 +53,11 @@ public interface PluginMapper {
     List<UpdateTimeCache> queryUpdateTime();
 
     /**
+     * 分页查询插件更新时间记录（按更新时间倒序）
+     */
+    Page<UpdateTimeCache> queryUpdateTimePage();
+
+    /**
      * 新增插件更新时间记录
      */
     int insertUpdateTime(UpdateTimeCache updateTime);

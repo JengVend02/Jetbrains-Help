@@ -111,6 +111,12 @@
         order by create_time, update_time
     </select>
 
+    <select id="queryUpdateTimePage" resultType="com.zyp.help.context.common.UpdateTimeCache">
+        select old_num, add_num, new_num, update_time
+        from jetbrains.plugin_update_time
+        order by create_time desc, update_time desc, id desc
+    </select>
+
     <insert id="insertUpdateTime">
         insert into jetbrains.plugin_update_time(old_num, add_num, new_num, update_time)
         values (
