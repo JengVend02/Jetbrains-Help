@@ -254,51 +254,124 @@
 
         <!-- 使用说明页面 -->
         <div v-else-if="currentPage === 'usage'">
-          <div class="mb-8">
+          <div class="mb-6">
             <div class="flex items-center gap-4 mb-2">
-              <div class="w-12 h-12 bg-gradient-to-r from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center shadow-md">
+              <div class="w-12 h-12 bg-gradient-to-r from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center shadow-md flex-shrink-0">
                 <i class="fas fa-book-open text-white text-xl"></i>
               </div>
               <div>
                 <h2 class="text-3xl font-bold text-gray-900">使用说明</h2>
-                <p class="text-gray-500 text-sm">详细的激活步骤和配置说明</p>
+                <p class="text-gray-500 text-sm">按步骤完成代理配置与激活，带“可选”标记的步骤按需操作</p>
               </div>
             </div>
           </div>
 
-          <div class="space-y-6 md:space-y-8">
-            <!-- 报告问题横幅 -->
-            <div class="bg-gradient-to-r from-red-500 to-red-600 rounded-2xl p-5 shadow-lg flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div class="flex items-center gap-3 text-white">
-                <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center flex-shrink-0">
-                  <i class="fas fa-bug text-lg"></i>
-                </div>
-                <div>
-                  <p class="font-bold">遇到激活问题？</p>
-                  <p class="text-sm text-red-100">在 GitHub 提交 Issue，我们会尽快处理</p>
-                </div>
-              </div>
-              <a href="https://github.com/JengVend02/Jetbrains-Help/issues/new" target="_blank" rel="noopener noreferrer" class="px-5 py-2.5 bg-white text-red-600 rounded-lg hover:bg-red-50 transition-all text-sm font-bold shadow-md hover:shadow-lg transform hover:-translate-y-0.5 whitespace-nowrap">
-                <i class="fas fa-external-link-alt mr-1.5"></i>提交 Issue
-              </a>
+          <!-- 流程总览 / 快速跳转 -->
+          <div class="bg-white rounded-2xl p-4 md:p-5 shadow-lg border border-gray-100 mb-6">
+            <div class="flex items-center gap-2 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">
+              <i class="fas fa-route text-purple-500"></i>
+              <span>激活流程总览（点击可快速跳转）</span>
             </div>
+            <div class="flex flex-col md:flex-row items-stretch md:items-center gap-2 md:gap-0">
+              <button @click="scrollToStep('usage-step-1')" class="flex-1 flex items-center gap-3 p-3 rounded-xl border border-indigo-100 bg-indigo-50/60 hover:bg-indigo-100/80 hover:border-indigo-300 transition-all text-left group">
+                <span class="w-8 h-8 rounded-full bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-bold text-sm flex items-center justify-center flex-shrink-0 shadow-sm group-hover:scale-105 transition-transform">1</span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="font-bold text-sm text-gray-900">代理配置</span>
+                    <span class="text-[11px] px-1.5 py-0.5 rounded bg-indigo-600 text-white font-medium leading-none">必做</span>
+                  </div>
+                  <p class="text-xs text-gray-500 truncate mt-0.5">下载 → 解压 → 脚本 → 重启</p>
+                </div>
+              </button>
 
+              <div class="hidden md:flex items-center justify-center px-2 text-gray-300 flex-shrink-0">
+                <i class="fas fa-chevron-right text-sm"></i>
+              </div>
+
+              <button @click="scrollToStep('usage-step-2')" class="flex-1 flex items-center gap-3 p-3 rounded-xl border border-purple-100 bg-purple-50/60 hover:bg-purple-100/80 hover:border-purple-300 transition-all text-left group">
+                <span class="w-8 h-8 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 text-white font-bold text-sm flex items-center justify-center flex-shrink-0 shadow-sm group-hover:scale-105 transition-transform">2</span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="font-bold text-sm text-gray-900">产品激活</span>
+                    <span class="text-[11px] px-1.5 py-0.5 rounded bg-purple-600 text-white font-medium leading-none">必做</span>
+                  </div>
+                  <p class="text-xs text-gray-500 truncate mt-0.5">激活码 / 服务器（二选一）</p>
+                </div>
+              </button>
+
+              <div class="hidden md:flex items-center justify-center px-2 text-gray-300 flex-shrink-0">
+                <i class="fas fa-chevron-right text-sm"></i>
+              </div>
+
+              <button @click="scrollToStep('usage-step-3')" class="flex-1 flex items-center gap-3 p-3 rounded-xl border border-dashed border-orange-200 bg-orange-50/50 hover:bg-orange-100/70 hover:border-orange-300 transition-all text-left group">
+                <span class="w-8 h-8 rounded-full bg-gradient-to-r from-orange-500 to-red-500 text-white font-bold text-sm flex items-center justify-center flex-shrink-0 shadow-sm group-hover:scale-105 transition-transform">3</span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="font-bold text-sm text-gray-900">JRebel 激活</span>
+                    <span class="text-[11px] px-1.5 py-0.5 rounded bg-orange-100 text-orange-700 border border-orange-200 font-medium leading-none">可选</span>
+                  </div>
+                  <p class="text-xs text-gray-500 truncate mt-0.5">仅热部署工具按需配置</p>
+                </div>
+              </button>
+
+              <div class="hidden md:flex items-center justify-center px-2 text-gray-300 flex-shrink-0">
+                <i class="fas fa-chevron-right text-sm"></i>
+              </div>
+
+              <button @click="scrollToStep('usage-faq')" class="flex-1 md:flex-none md:w-40 flex items-center gap-3 p-3 rounded-xl border border-amber-100 bg-amber-50/50 hover:bg-amber-100/70 hover:border-amber-300 transition-all text-left group">
+                <span class="w-8 h-8 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-sm flex items-center justify-center flex-shrink-0 shadow-sm group-hover:scale-105 transition-transform"><i class="fas fa-question"></i></span>
+                <div class="min-w-0">
+                  <span class="font-bold text-sm text-gray-900 block">常见问题</span>
+                  <p class="text-xs text-gray-500 truncate mt-0.5">验证与排查</p>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- 报告问题横幅 -->
+          <div class="bg-gradient-to-r from-red-500 to-red-600 rounded-2xl p-4 md:p-5 shadow-lg flex flex-col sm:flex-row items-center justify-between gap-4 mb-6 md:mb-8">
+            <div class="flex items-center gap-3 text-white">
+              <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center flex-shrink-0">
+                <i class="fas fa-bug text-lg"></i>
+              </div>
+              <div>
+                <p class="font-bold">遇到激活问题？</p>
+                <p class="text-sm text-red-100">在 GitHub 提交 Issue，我们会尽快处理</p>
+              </div>
+            </div>
+            <a href="https://github.com/JengVend02/Jetbrains-Help/issues/new" target="_blank" rel="noopener noreferrer" class="px-5 py-2.5 bg-white text-red-600 rounded-lg hover:bg-red-50 transition-all text-sm font-bold shadow-md hover:shadow-lg transform hover:-translate-y-0.5 whitespace-nowrap">
+              <i class="fas fa-external-link-alt mr-1.5"></i>提交 Issue
+            </a>
+          </div>
+
+          <div>
             <!-- 第一步：代理配置 -->
-            <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
-              <div class="bg-gradient-to-r from-indigo-500 to-purple-600 px-6 py-4 flex items-center gap-3">
-                <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center text-white font-bold text-lg">1</div>
-                <div class="text-white">
-                  <h3 class="text-lg font-bold">代理配置</h3>
+            <div id="usage-step-1" class="usage-step-card bg-white rounded-2xl shadow-lg overflow-hidden scroll-mt-24 border border-indigo-100">
+              <div class="bg-gradient-to-r from-indigo-500 to-purple-600 px-6 py-4 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center text-white font-bold text-lg flex-shrink-0">1</div>
+                  <div class="text-white">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <h3 class="text-lg font-bold m-0">代理配置</h3>
+                      <span class="text-xs px-2 py-0.5 rounded-full bg-white/25 text-white font-medium">必做 · 前置步骤</span>
+                    </div>
+                    <p class="text-sm text-indigo-100 mt-0.5">按 1.1 → 1.4 顺序完成，未配置代理激活码将无法生效</p>
+                  </div>
                 </div>
               </div>
-              <div class="p-6 space-y-5">
-                <!-- 下载 -->
-                <div class="flex items-start gap-4">
-                  <div class="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5">
-                    <i class="fas fa-download text-purple-600 text-sm"></i>
+
+              <div class="p-6">
+                <!-- 1.1 下载 -->
+                <div class="flex items-stretch gap-4">
+                  <div class="flex flex-col items-center flex-shrink-0">
+                    <span class="w-8 h-8 rounded-full bg-purple-600 text-white text-xs font-bold flex items-center justify-center shadow-sm">1.1</span>
+                    <div class="w-0.5 flex-1 bg-gradient-to-b from-purple-300 to-blue-300 my-1.5"></div>
                   </div>
-                  <div class="flex-1">
-                    <p class="font-semibold text-gray-900 mb-2">下载工具包</p>
+                  <div class="flex-1 min-w-0 pb-6">
+                    <p class="font-semibold text-gray-900 mb-2 flex items-center gap-2">
+                      <i class="fas fa-download text-purple-600 text-sm"></i>
+                      <span>下载工具包</span>
+                    </p>
                     <button @click="downloadAgent" class="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-purple-600 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-lg transition-all hover:shadow-md transform hover:-translate-y-0.5">
                       <i class="fas fa-download"></i>
                       <span>ja-netfilter.zip</span>
@@ -306,24 +379,33 @@
                   </div>
                 </div>
 
-                <!-- 解压 -->
-                <div class="flex items-start gap-4">
-                  <div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5">
-                    <i class="fas fa-folder-open text-blue-600 text-sm"></i>
+                <!-- 1.2 解压 -->
+                <div class="flex items-stretch gap-4">
+                  <div class="flex flex-col items-center flex-shrink-0">
+                    <span class="w-8 h-8 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shadow-sm">1.2</span>
+                    <div class="w-0.5 flex-1 bg-gradient-to-b from-blue-300 to-green-300 my-1.5"></div>
                   </div>
-                  <div class="flex-1">
-                    <p class="font-semibold text-gray-900 mb-1">解压到 <strong class="text-red-600">不包含中文路径</strong> 的目录</p>
+                  <div class="flex-1 min-w-0 pb-6">
+                    <p class="font-semibold text-gray-900 mb-1 flex items-center gap-2 flex-wrap">
+                      <i class="fas fa-folder-open text-blue-600 text-sm"></i>
+                      <span>解压到 <strong class="text-red-600">不包含中文路径</strong> 的目录</span>
+                    </p>
                     <p class="text-sm text-gray-500">例如：<code class="bg-gray-100 px-2 py-0.5 rounded text-xs">D:\Tools\ja-netfilter</code></p>
                   </div>
                 </div>
 
-                <!-- 安装脚本 -->
-                <div class="flex items-start gap-4">
-                  <div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5">
-                    <i class="fas fa-terminal text-green-600 text-sm"></i>
+                <!-- 1.3 安装脚本 -->
+                <div class="flex items-stretch gap-4">
+                  <div class="flex flex-col items-center flex-shrink-0">
+                    <span class="w-8 h-8 rounded-full bg-green-600 text-white text-xs font-bold flex items-center justify-center shadow-sm">1.3</span>
+                    <div class="w-0.5 flex-1 bg-gradient-to-b from-green-300 to-red-300 my-1.5"></div>
                   </div>
-                  <div class="flex-1">
-                    <p class="font-semibold text-gray-900 mb-3">执行安装脚本</p>
+                  <div class="flex-1 min-w-0 pb-6">
+                    <p class="font-semibold text-gray-900 mb-3 flex items-center gap-2 flex-wrap">
+                      <i class="fas fa-terminal text-green-600 text-sm"></i>
+                      <span>执行安装脚本</span>
+                      <span class="text-xs font-normal text-gray-400">根据操作系统选择对应脚本</span>
+                    </p>
                     <div class="space-y-4">
                       <!-- Windows -->
                       <div class="bg-gray-50 rounded-xl p-4 border border-gray-200">
@@ -334,19 +416,28 @@
                         </div>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-gray-600">
                           <div class="bg-white rounded-lg p-3 border border-gray-200">
-                            <div class="flex items-center gap-1.5 mb-1.5">
+                            <div class="flex items-center gap-1.5 mb-2">
                               <i class="fas fa-check-circle text-green-500"></i>
                               <span class="font-bold text-gray-800 text-sm">以前没装过</span>
                             </div>
-                            <p>直接执行 <code class="bg-gray-100 px-1.5 py-0.5 rounded border border-gray-200">/scripts/install-current-user.vbs</code>，弹出 <code class="bg-green-100 px-1.5 py-0.5 rounded text-green-700">Done</code> 即完成</p>
+                            <p class="leading-relaxed">直接执行 <code class="bg-gray-100 px-1.5 py-0.5 rounded border border-gray-200">/scripts/install-current-user.vbs</code>，弹出 <code class="bg-green-100 px-1.5 py-0.5 rounded text-green-700">Done</code> 即完成</p>
                           </div>
                           <div class="bg-white rounded-lg p-3 border border-gray-200">
-                            <div class="flex items-center gap-1.5 mb-1.5">
+                            <div class="flex items-center gap-1.5 mb-2">
                               <i class="fas fa-redo text-orange-500"></i>
                               <span class="font-bold text-gray-800 text-sm">以前装过，要重装 / 更新</span>
                             </div>
-                            <p>① 先执行 <code class="bg-gray-100 px-1.5 py-0.5 rounded border border-gray-200">/scripts/uninstall-all-users.vbs</code> 卸载旧版</p>
-                            <p class="mt-1">② 再执行 <code class="bg-gray-100 px-1.5 py-0.5 rounded border border-gray-200">/scripts/install-current-user.vbs</code> 安装新版</p>
+                            <div class="space-y-1.5">
+                              <p class="flex items-start gap-1.5">
+                                <span class="w-4 h-4 rounded-full bg-orange-100 text-orange-700 text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">1</span>
+                                <span>先执行 <code class="bg-gray-100 px-1.5 py-0.5 rounded border border-gray-200">/scripts/uninstall-all-users.vbs</code> 卸载旧版</span>
+                              </p>
+                              <div class="pl-1.5 text-orange-300 leading-none"><i class="fas fa-arrow-down text-[10px]"></i></div>
+                              <p class="flex items-start gap-1.5">
+                                <span class="w-4 h-4 rounded-full bg-green-100 text-green-700 text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">2</span>
+                                <span>再执行 <code class="bg-gray-100 px-1.5 py-0.5 rounded border border-gray-200">/scripts/install-current-user.vbs</code> 安装新版</span>
+                              </p>
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -355,34 +446,69 @@
                         <div class="flex items-center gap-2 mb-3">
                           <i class="fab fa-apple text-gray-700 text-lg"></i>
                           <span class="font-bold text-sm text-gray-800">macOS</span>
-                          <span class="text-xs text-gray-400 ml-1">需在终端执行 .sh 脚本</span>
+                          <span class="text-xs text-gray-400 ml-1">需在终端进入 scripts 目录执行 .sh 脚本</span>
                         </div>
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-gray-600">
-                          <div class="bg-amber-50 rounded-lg p-3 border border-amber-200">
+                        <div class="flex flex-col lg:flex-row items-stretch gap-3 text-xs text-gray-600">
+                          <div class="lg:w-52 flex-shrink-0 bg-amber-50 rounded-lg p-3 border border-amber-200">
                             <div class="flex items-center gap-1.5 mb-1.5">
                               <i class="fas fa-lock-open text-amber-500"></i>
                               <span class="font-bold text-gray-800 text-sm">先赋权（仅一次）</span>
                             </div>
                             <p class="mb-1.5">进入 scripts 目录执行：</p>
-                            <code class="block bg-gray-900 text-green-400 px-3 py-2 rounded-lg font-mono text-sm">chmod +x *.sh</code>
-                          </div>
-                          <div class="bg-white rounded-lg p-3 border border-gray-200">
-                            <div class="flex items-center gap-1.5 mb-1.5">
-                              <i class="fas fa-check-circle text-green-500"></i>
-                              <span class="font-bold text-gray-800 text-sm">以前没装过</span>
+                            <div class="relative flex items-center">
+                              <code class="block w-full bg-gray-900 text-green-400 pl-3 pr-9 py-2 rounded-lg font-mono text-sm">chmod +x *.sh</code>
+                              <button @click="copyToClipboard('chmod +x *.sh')" class="absolute right-1.5 p-1.5 text-gray-400 hover:text-white transition-colors" title="复制命令">
+                                <i class="fas fa-copy text-xs"></i>
+                              </button>
                             </div>
-                            <p class="mb-1.5">进入 scripts 目录执行：</p>
-                            <code class="block bg-gray-900 text-green-400 px-3 py-2 rounded-lg font-mono text-sm">./install.sh</code>
                           </div>
-                          <div class="bg-white rounded-lg p-3 border border-gray-200">
-                            <div class="flex items-center gap-1.5 mb-1.5">
-                              <i class="fas fa-redo text-orange-500"></i>
-                              <span class="font-bold text-gray-800 text-sm">以前装过，要重装 / 更新</span>
+
+                          <div class="flex items-center justify-center text-amber-400 flex-shrink-0">
+                            <i class="fas fa-arrow-down lg:hidden"></i>
+                            <i class="fas fa-arrow-right hidden lg:inline text-base"></i>
+                          </div>
+
+                          <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="bg-white rounded-lg p-3 border border-gray-200">
+                              <div class="flex items-center gap-1.5 mb-1.5">
+                                <i class="fas fa-check-circle text-green-500"></i>
+                                <span class="font-bold text-gray-800 text-sm">以前没装过</span>
+                              </div>
+                              <p class="mb-1.5">执行安装脚本：</p>
+                              <div class="relative flex items-center">
+                                <code class="block w-full bg-gray-900 text-green-400 pl-3 pr-9 py-2 rounded-lg font-mono text-sm">./install.sh</code>
+                                <button @click="copyToClipboard('./install.sh')" class="absolute right-1.5 p-1.5 text-gray-400 hover:text-white transition-colors" title="复制命令">
+                                  <i class="fas fa-copy text-xs"></i>
+                                </button>
+                              </div>
                             </div>
-                            <p class="mb-1.5">① 进入 scripts 目录，先执行卸载：</p>
-                            <code class="block bg-gray-900 text-green-400 px-3 py-2 rounded-lg font-mono text-sm">./uninstall.sh</code>
-                            <p class="mt-2 mb-1.5">② 进入 scripts 目录，再执行安装：</p>
-                            <code class="block bg-gray-900 text-green-400 px-3 py-2 rounded-lg font-mono text-sm">./install.sh</code>
+                            <div class="bg-white rounded-lg p-3 border border-gray-200">
+                              <div class="flex items-center gap-1.5 mb-1.5">
+                                <i class="fas fa-redo text-orange-500"></i>
+                                <span class="font-bold text-gray-800 text-sm">以前装过，要重装 / 更新</span>
+                              </div>
+                              <p class="mb-1 flex items-center gap-1.5">
+                                <span class="w-4 h-4 rounded-full bg-orange-100 text-orange-700 text-[10px] font-bold flex items-center justify-center flex-shrink-0">1</span>
+                                <span>先执行卸载：</span>
+                              </p>
+                              <div class="relative flex items-center">
+                                <code class="block w-full bg-gray-900 text-green-400 pl-3 pr-9 py-2 rounded-lg font-mono text-sm">./uninstall.sh</code>
+                                <button @click="copyToClipboard('./uninstall.sh')" class="absolute right-1.5 p-1.5 text-gray-400 hover:text-white transition-colors" title="复制命令">
+                                  <i class="fas fa-copy text-xs"></i>
+                                </button>
+                              </div>
+                              <div class="pl-1.5 my-1 text-orange-300 leading-none"><i class="fas fa-arrow-down text-[10px]"></i></div>
+                              <p class="mb-1 flex items-center gap-1.5">
+                                <span class="w-4 h-4 rounded-full bg-green-100 text-green-700 text-[10px] font-bold flex items-center justify-center flex-shrink-0">2</span>
+                                <span>再执行安装：</span>
+                              </p>
+                              <div class="relative flex items-center">
+                                <code class="block w-full bg-gray-900 text-green-400 pl-3 pr-9 py-2 rounded-lg font-mono text-sm">./install.sh</code>
+                                <button @click="copyToClipboard('./install.sh')" class="absolute right-1.5 p-1.5 text-gray-400 hover:text-white transition-colors" title="复制命令">
+                                  <i class="fas fa-copy text-xs"></i>
+                                </button>
+                              </div>
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -390,37 +516,70 @@
                   </div>
                 </div>
 
-                <!-- 重启提示 -->
-                <div class="bg-red-50 border border-red-200 rounded-xl p-4 flex items-center gap-3">
-                  <div class="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center flex-shrink-0">
-                    <i class="fas fa-exclamation-triangle text-red-600"></i>
+                <!-- 1.4 重启提示 -->
+                <div class="flex items-start gap-4">
+                  <div class="flex flex-col items-center flex-shrink-0">
+                    <span class="w-8 h-8 rounded-full bg-red-600 text-white text-xs font-bold flex items-center justify-center shadow-sm">1.4</span>
                   </div>
-                  <div>
-                    <p class="font-bold text-red-700">重启Jetbrains产品（重要）</p>
-                    <p class="text-xs text-red-500 mt-0.5">必须关闭所有jetbrains产品，再重新启动。否则代理配置可能无法生效</p>
+                  <div class="flex-1 min-w-0 bg-red-50 border border-red-200 rounded-xl p-4 flex items-center gap-3">
+                    <div class="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center flex-shrink-0">
+                      <i class="fas fa-exclamation-triangle text-red-600"></i>
+                    </div>
+                    <div>
+                      <p class="font-bold text-red-700">重启 JetBrains 产品（重要）</p>
+                      <p class="text-xs text-red-500 mt-0.5">必须关闭所有 JetBrains 产品后再重新启动，否则代理配置可能无法生效</p>
+                    </div>
                   </div>
                 </div>
+              </div>
+
+              <!-- 底部过渡提示 -->
+              <div class="bg-gray-50 border-t border-gray-100 px-6 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+                <span class="text-gray-500 flex items-center gap-1.5">
+                  <i class="fas fa-check-double text-green-500"></i>
+                  确认已执行脚本并重启产品后，即可进入下一步激活
+                </span>
+                <button @click="scrollToStep('usage-step-2')" class="inline-flex items-center gap-1 text-purple-600 hover:text-purple-700 font-semibold whitespace-nowrap">
+                  <span>前往第 2 步：产品激活</span>
+                  <i class="fas fa-arrow-down text-[11px]"></i>
+                </button>
               </div>
             </div>
 
-            <!-- 第二步：Jetbrains产品激活 -->
-            <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+            <!-- 步骤连接过渡：1 → 2 -->
+            <div class="flex flex-col items-center py-2 select-none" aria-hidden="true">
+              <div class="w-0.5 h-5 bg-gradient-to-b from-indigo-300 to-purple-400"></div>
+              <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-purple-50 border border-purple-200 text-purple-700 text-xs font-medium shadow-sm">
+                <i class="fas fa-arrow-down text-[11px]"></i>
+                <span>代理已生效，继续第 2 步</span>
+              </div>
+              <div class="w-0.5 h-5 bg-gradient-to-b from-purple-400 to-pink-300"></div>
+            </div>
+
+            <!-- 第二步：JetBrains 产品激活 -->
+            <div id="usage-step-2" class="usage-step-card bg-white rounded-2xl shadow-lg overflow-hidden scroll-mt-24 border border-purple-100">
               <div class="bg-gradient-to-r from-purple-500 to-pink-500 px-6 py-4 flex items-center gap-3">
-                <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center text-white font-bold text-lg">2</div>
+                <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center text-white font-bold text-lg flex-shrink-0">2</div>
                 <div class="text-white">
-                  <h3 class="text-lg font-bold">Jetbrains产品激活</h3>
-                  <p class="text-sm text-purple-100">选择以下任一方式激活 JetBrains 产品</p>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h3 class="text-lg font-bold m-0">JetBrains 产品激活</h3>
+                    <span class="text-xs px-2 py-0.5 rounded-full bg-white/25 text-white font-medium">必做 · 二选一</span>
+                  </div>
+                  <p class="text-sm text-purple-100 mt-0.5">从以下两种方式中任选一种即可完成激活，无需同时操作</p>
                 </div>
               </div>
-              <div class="p-6 space-y-5">
+              <div class="p-6">
                 <!-- 方式一：激活码 -->
-                <div class="flex items-start gap-4">
+                <div class="flex items-start gap-4 p-4 rounded-xl bg-green-50/40 border border-green-200">
                   <div class="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5">
                     <i class="fas fa-key text-purple-600 text-sm"></i>
                   </div>
-                  <div class="flex-1">
-                    <p class="font-semibold text-gray-900 mb-2"><span class="bg-green-500 text-white px-2 py-1 rounded text-sm mr-2">推荐</span>方式一：激活码</p>
-                    <p class="text-sm text-gray-600 mb-3">在激活产品页面生成产品或插件激活码，粘贴到软件中即可</p>
+                  <div class="flex-1 min-w-0">
+                    <p class="font-semibold text-gray-900 mb-1.5 flex items-center gap-2 flex-wrap">
+                      <span class="bg-green-500 text-white px-2 py-0.5 rounded text-xs font-semibold">推荐</span>
+                      <span>方式一：激活码</span>
+                    </p>
+                    <p class="text-sm text-gray-600 mb-3">在产品或插件页面生成激活码，粘贴到软件中即可</p>
                     <div class="flex flex-wrap gap-2">
                       <button @click="navigateTo('products')" class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-purple-600 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-lg transition-all hover:shadow-md">
                         <i class="fas fa-cube"></i>
@@ -434,17 +593,24 @@
                   </div>
                 </div>
 
+                <!-- 或 分隔线 -->
+                <div class="flex items-center gap-3 my-4">
+                  <div class="flex-1 h-px bg-gray-200"></div>
+                  <span class="px-3 py-0.5 rounded-full bg-gray-100 text-gray-500 text-xs font-semibold border border-gray-200">或</span>
+                  <div class="flex-1 h-px bg-gray-200"></div>
+                </div>
+
                 <!-- 方式二：许可证服务器 -->
-                <div class="flex items-start gap-4">
+                <div class="flex items-start gap-4 p-4 rounded-xl bg-gray-50/70 border border-gray-200">
                   <div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5">
                     <i class="fas fa-server text-blue-600 text-sm"></i>
                   </div>
-                  <div class="flex-1">
-                    <p class="font-semibold text-gray-900 mb-2">方式二：许可证服务器</p>
+                  <div class="flex-1 min-w-0">
+                    <p class="font-semibold text-gray-900 mb-1.5">方式二：许可证服务器</p>
                     <p class="text-sm text-gray-600 mb-3">将以下地址填入 JetBrains 软件的【许可证服务器 → 服务器地址】</p>
-                    <div class="bg-gray-50 rounded-xl p-3 border border-gray-200">
+                    <div class="bg-white rounded-xl p-3 border border-gray-200">
                       <div class="flex flex-col sm:flex-row gap-2">
-                        <input :value="serverUrl" readonly class="flex-1 bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm min-w-0 font-mono" />
+                        <input :value="serverUrl" readonly class="flex-1 bg-gray-50 border border-gray-300 rounded-lg px-3 py-2 text-sm min-w-0 font-mono" />
                         <button @click="copyToClipboard(serverUrl)" class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors whitespace-nowrap text-sm font-medium" title="复制">
                           <i class="fas fa-copy mr-1"></i>复制
                         </button>
@@ -452,17 +618,41 @@
                     </div>
                   </div>
                 </div>
+              </div>
 
+              <!-- 底部过渡提示 -->
+              <div class="bg-gray-50 border-t border-gray-100 px-6 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+                <span class="text-gray-500 flex items-center gap-1.5">
+                  <i class="fas fa-circle-check text-green-500"></i>
+                  完成以上任一方式即完成 JetBrains 产品激活
+                </span>
+                <button @click="scrollToStep('usage-step-3')" class="inline-flex items-center gap-1 text-orange-600 hover:text-orange-700 font-semibold whitespace-nowrap">
+                  <span>使用 JRebel？前往第 3 步</span>
+                  <i class="fas fa-arrow-down text-[11px]"></i>
+                </button>
               </div>
             </div>
 
+            <!-- 步骤连接过渡：2 → 3（可选） -->
+            <div class="flex flex-col items-center py-2 select-none" aria-hidden="true">
+              <div class="w-px h-5 border-l-2 border-dashed border-orange-300"></div>
+              <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-orange-50 border border-dashed border-orange-300 text-orange-700 text-xs font-medium shadow-sm">
+                <i class="fas fa-code-branch text-[11px]"></i>
+                <span>可选步骤 · 未使用 JRebel 可直接跳过</span>
+              </div>
+              <div class="w-px h-5 border-l-2 border-dashed border-orange-300"></div>
+            </div>
+
             <!-- 第三步：JRebel 激活 -->
-            <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+            <div id="usage-step-3" class="usage-step-card bg-white rounded-2xl shadow-lg overflow-hidden scroll-mt-24 border border-dashed border-orange-200">
               <div class="bg-gradient-to-r from-orange-500 to-red-500 px-6 py-4 flex items-center gap-3">
-                <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center text-white font-bold text-lg">3</div>
+                <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center text-white font-bold text-lg flex-shrink-0">3</div>
                 <div class="text-white">
-                  <h3 class="text-lg font-bold">JRebel 激活</h3>
-                  <p class="text-sm text-orange-100">JRebel 热部署工具激活</p>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h3 class="text-lg font-bold m-0">JRebel 激活</h3>
+                    <span class="text-xs px-2 py-0.5 rounded-full bg-white/25 text-white font-medium">可选 · 按需配置</span>
+                  </div>
+                  <p class="text-sm text-orange-100 mt-0.5">仅使用 JRebel 热部署工具时需要配置</p>
                 </div>
               </div>
               <div class="p-6">
@@ -470,7 +660,7 @@
                   <div class="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5">
                     <i class="fas fa-fire text-orange-600 text-sm"></i>
                   </div>
-                  <div class="flex-1">
+                  <div class="flex-1 min-w-0">
                     <p class="font-semibold text-gray-900 mb-2">填入 JRebel 服务器地址</p>
                     <p class="text-sm text-gray-600 mb-3">将以下地址填入 JRebel 的【Team URL】，邮箱随意填写</p>
                     <div class="bg-gray-50 rounded-xl p-3 border border-gray-200">
@@ -484,17 +674,39 @@
                   </div>
                 </div>
               </div>
+
+              <!-- 底部过渡提示 -->
+              <div class="bg-gray-50 border-t border-gray-100 px-6 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+                <span class="text-gray-500 flex items-center gap-1.5">
+                  <i class="fas fa-circle-info text-amber-500"></i>
+                  全部配置完成！如遇异常可查看下方常见问题排查
+                </span>
+                <button @click="scrollToStep('usage-faq')" class="inline-flex items-center gap-1 text-amber-600 hover:text-amber-700 font-semibold whitespace-nowrap">
+                  <span>查看常见问题</span>
+                  <i class="fas fa-arrow-down text-[11px]"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- 过渡到常见问题 -->
+            <div class="flex flex-col items-center py-2 select-none" aria-hidden="true">
+              <div class="w-px h-5 bg-gray-200"></div>
+              <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-xs font-medium shadow-sm">
+                <i class="fas fa-stethoscope text-[11px]"></i>
+                <span>激活遇到问题？下方自助排查</span>
+              </div>
+              <div class="w-px h-5 bg-gray-200"></div>
             </div>
 
             <!-- 常见问题 -->
-            <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+            <div id="usage-faq" class="usage-step-card bg-white rounded-2xl shadow-lg overflow-hidden scroll-mt-24 border border-amber-100">
               <div class="bg-gradient-to-r from-amber-500 to-orange-500 px-6 py-4 flex items-center gap-3">
                 <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0">
                   <i class="fas fa-question-circle text-white text-lg"></i>
                 </div>
                 <div class="text-white">
-                  <h3 class="text-lg font-bold">常见问题</h3>
-                  <p class="text-sm text-amber-100">激活过程中可能遇到的问题及解决方案</p>
+                  <h3 class="text-lg font-bold m-0">常见问题</h3>
+                  <p class="text-sm text-amber-100 mt-0.5">激活过程中可能遇到的问题及解决方案</p>
                 </div>
               </div>
               <div class="p-6 space-y-3">
@@ -540,7 +752,6 @@
                 </details>
               </div>
             </div>
-
           </div>
         </div>
 

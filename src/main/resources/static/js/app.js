@@ -572,6 +572,21 @@ const App = {
       Utils.navigateToPage(page)
     },
 
+    // 说明页平滑跳转到指定步骤并短暂高亮
+    scrollToStep(stepId) {
+      const el = document.getElementById(stepId)
+      if (!el) return
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      el.classList.remove('usage-step-highlight')
+      // 强制重排以支持重复点击时重新触发动画
+      void el.offsetWidth
+      el.classList.add('usage-step-highlight')
+      clearTimeout(el._highlightTimer)
+      el._highlightTimer = setTimeout(() => {
+        el.classList.remove('usage-step-highlight')
+      }, 1300)
+    },
+
     // 返回顶部
     scrollToTop() {
       window.scrollTo({

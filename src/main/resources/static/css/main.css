@@ -819,3 +819,20 @@ html.dark::view-transition-new(root) {
         font-size: 10px;
     }
 }
+
+/* 说明页步骤跳转高亮提示 */
+@keyframes usageStepPulse {
+    0% {
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 0 0 0 rgba(124, 58, 237, 0.45);
+    }
+    50% {
+        box-shadow: 0 10px 25px -3px rgba(124, 58, 237, 0.2), 0 0 0 6px rgba(124, 58, 237, 0.18);
+    }
+    100% {
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 0 0 0 rgba(124, 58, 237, 0);
+    }
+}
+
+.usage-step-card.usage-step-highlight {
+    animation: usageStepPulse 1.2s ease-out;
+}
