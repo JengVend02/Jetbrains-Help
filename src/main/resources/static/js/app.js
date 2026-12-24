@@ -295,6 +295,13 @@ const App = {
     // 清除搜索条件并恢复全量列表
     clearPluginSearch() {
       this.pluginSearchQuery = ''
+      // 清除后焦点回到输入框，便于重新输入
+      this.$nextTick(() => {
+        const input = this.$refs.pluginSearchInput
+        if (input) {
+          input.focus()
+        }
+      })
       if (!this.pluginKeyword) {
         return
       }
